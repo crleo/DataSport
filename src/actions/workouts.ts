@@ -1,0 +1,345 @@
+"use server";
+
+import crypto from "node:crypto";
+import { revalidatePath } from "next/cache";
+import { and, eq, gte, lte } from "drizzle-orm";
+import { db } from "@/db";
+import { workouts, workoutTemplates } from "@/db/schema";
+import { getOrCreateProfile, getThresholdHistory } from "@/db/queries/settings";
+import {
+  coachWorkoutImportSchema,
+  strengthSetsArraySchema,
+  workoutFormSchema,
+  workoutStepsArraySchema,
+} from "@/lib/schemas/workout";
+import { resolveThresholdsAtDate } from "@/lib/physiology/zones";
+import {
+  computeBikeTss,
+  computeHrTss,
+  computeRunTss,
+  computeSrpe,
+  computeTrimp,
+  computeWorkoutAnalytics,
+  estimateWorkoutFromSteps,
+  WORKOUT_ANALYTICS_VERSION,
+} from "@/lib/physiology/metrics";
+import { addDays, getWeekDates } from "@/lib/date";
+import type { SportType } from "@/lib/schemas/settings";
+
+export type WorkoutActionResult = {
+  ok: boolean;
+  message: string;
+  id?: string;
+};
+
+export async function upsertWorkoutAction(
+  input: unknown
+): Promise<WorkoutActionResult> {
+  const parsed = workoutFormSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Séance invalide.",
+    };
+  }
+
+  const d = parsed.data;
+  const [profile, history] = await Promise.all([
+    getOrCreateProfile(),
+    getThresholdHistory(),
+  ]);
+  const thresholds = resolveThresholdsAtDate(d.date, history, profile);
+
+  const steps = d.structure && d.structure.length > 0 ? d.structure : null;
+  const strengthSets =
+    d.strengthSets && d.strengthSets.length > 0 ? d.strengthSets : null;
+
+  let plannedDurationSec = d.plannedDurationSec ?? null;
+  let plannedDistanceM = d.plannedDistanceM ?? null;
+  let plannedTss = d.plannedTss ?? null;
+
+  if (steps) {
+    const est = estimateWorkoutFromSteps(steps, d.sport, thresholds);
+    if (!plannedDurationSec) plannedDurationSec = est.durationSec;
+    if (!plannedDistanceM && est.distanceM > 0) plannedDistanceM = est.distanceM;
+    if (!plannedTss) plannedTss = est.tss;
+  }
+
+  // Completed derived metrics
+  const durationSec = d.durationSec ?? (d.status === "completed" ? plannedDurationSec : null);
+  const distanceM = d.distanceM ?? (d.status === "completed" ? plannedDistanceM : null);
+  const avgPaceSecKm =
+    d.sport === "run" && durationSec && distanceM && distanceM > 100
+      ? Math.round((durationSec / distanceM) * 1000)
+      : null;
+
+  let tss: number | null = null;
+  let intensityFactor: number | null = null;
+  let trimp: number | null = null;
+  if (d.status === "completed" && durationSec && durationSec > 0) {
+    if (d.sport === "bike" && d.avgPowerW) {
+      const r = computeBikeTss(durationSec, d.avgPowerW, thresholds.bikeLt2Watts);
+      tss = r.tss;
+      intensityFactor = r.intensityFactor;
+    } else if (d.sport === "run" && avgPaceSecKm) {
+      const r = computeRunTss(durationSec, avgPaceSecKm, thresholds.runLt2PaceSec);
+      tss = r.tss;
+      intensityFactor = r.intensityFactor;
+    } else if (d.avgHr) {
+      const lt2 = d.sport === "bike" ? thresholds.bikeLt2Hr : thresholds.runLt2Hr;
+      const r = computeHrTss(durationSec, d.avgHr, lt2);
+      tss = r.tss;
+      intensityFactor = r.intensityFactor;
+    } else if (plannedTss) {
+      tss = plannedTss;
+    }
+    if (d.avgHr) {
+      trimp = computeTrimp(
+        durationSec,
+        d.avgHr,
+        thresholds.restingHr,
+        thresholds.maxHr,
+        profile.sex
+      );
+    }
+  }
+
+  const srpe =
+    durationSec && d.rpe ? computeSrpe(durationSec, d.rpe) : null;
+
+  const analytics = computeWorkoutAnalytics({
+    sport: d.sport,
+    durationSec: durationSec ?? plannedDurationSec ?? 0,
+    avgHr: d.avgHr,
+    steps,
+    strengthSets,
+    thresholds,
+  });
+
+  const now = new Date().toISOString();
+  const id = d.id || crypto.randomUUID();
+
+  if (d.id) {
+    await db
+      .update(workouts)
+      .set({
+        date: d.date,
+        sport: d.sport,
+        status: d.status,
+        title: d.title,
+        notes: d.notes ?? null,
+        plannedDurationSec,
+        plannedDistanceM,
+        plannedElevationM: d.plannedElevationM ?? null,
+        plannedTss,
+        structureJson: steps ? JSON.stringify(steps) : null,
+        durationSec,
+        distanceM,
+        elevationGainM: d.elevationGainM ?? null,
+        avgHr: d.avgHr ?? null,
+        avgPowerW: d.avgPowerW ?? null,
+        avgPaceSecKm,
+        tss,
+        intensityFactor,
+        trimp,
+        rpe: d.rpe ?? null,
+        srpe,
+        strengthSetsJson: strengthSets ? JSON.stringify(strengthSets) : null,
+        analyticsVersion: WORKOUT_ANALYTICS_VERSION,
+        analyticsJson: JSON.stringify(analytics),
+        updatedAt: now,
+      })
+      .where(eq(workouts.id, d.id))
+      .run();
+  } else {
+    await db
+      .insert(workouts)
+      .values({
+        id,
+        date: d.date,
+        sport: d.sport,
+        status: d.status,
+        title: d.title,
+        notes: d.notes ?? null,
+        plannedDurationSec,
+        plannedDistanceM,
+        plannedElevationM: d.plannedElevationM ?? null,
+        plannedTss,
+        structureJson: steps ? JSON.stringify(steps) : null,
+        durationSec,
+        distanceM,
+        elevationGainM: d.elevationGainM ?? null,
+        avgHr: d.avgHr ?? null,
+        avgPowerW: d.avgPowerW ?? null,
+        avgPaceSecKm,
+        tss,
+        intensityFactor,
+        trimp,
+        rpe: d.rpe ?? null,
+        srpe,
+        strengthSetsJson: strengthSets ? JSON.stringify(strengthSets) : null,
+        analyticsVersion: WORKOUT_ANALYTICS_VERSION,
+        analyticsJson: JSON.stringify(analytics),
+        source: "manual",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+  }
+
+  revalidatePath("/");
+  revalidatePath("/nutrition");
+  revalidatePath("/analytics");
+  return { ok: true, message: d.id ? "Séance mise à jour." : "Séance créée.", id };
+}
+
+export async function deleteWorkoutAction(id: string): Promise<WorkoutActionResult> {
+  await db.delete(workouts).where(eq(workouts.id, id)).run();
+  revalidatePath("/");
+  revalidatePath("/nutrition");
+  revalidatePath("/analytics");
+  return { ok: true, message: "Séance supprimée." };
+}
+
+export async function duplicateWeekAction(
+  sourceMondayIso: string
+): Promise<WorkoutActionResult> {
+  const weekDates = getWeekDates(sourceMondayIso);
+  const rows = await db
+    .select()
+    .from(workouts)
+    .where(and(gte(workouts.date, weekDates[0]), lte(workouts.date, weekDates[6])))
+    .all();
+
+  if (rows.length === 0) {
+    return { ok: false, message: "Aucune séance à dupliquer cette semaine." };
+  }
+
+  const now = new Date().toISOString();
+  for (const w of rows) {
+    await db
+      .insert(workouts)
+      .values({
+        id: crypto.randomUUID(),
+        date: addDays(w.date, 7),
+        sport: w.sport,
+        status: "planned",
+        title: w.title,
+        notes: w.notes,
+        plannedDurationSec: w.plannedDurationSec ?? w.durationSec,
+        plannedDistanceM: w.plannedDistanceM ?? w.distanceM,
+        plannedElevationM: w.plannedElevationM ?? w.elevationGainM,
+        plannedTss: w.plannedTss ?? w.tss,
+        structureJson: w.structureJson,
+        strengthSetsJson: w.strengthSetsJson,
+        source: "manual",
+        createdAt: now,
+        updatedAt: now,
+      })
+      .run();
+  }
+
+  revalidatePath("/");
+  return {
+    ok: true,
+    message: `${rows.length} séance(s) dupliquée(s) sur la semaine suivante.`,
+  };
+}
+
+export async function saveTemplateAction(input: {
+  name: string;
+  sport: SportType;
+  description?: string | null;
+  structure?: unknown;
+  strengthSets?: unknown;
+}): Promise<WorkoutActionResult> {
+  if (!input.name.trim()) return { ok: false, message: "Nom du modèle requis." };
+  const steps = input.structure
+    ? workoutStepsArraySchema.safeParse(input.structure)
+    : null;
+  const sets = input.strengthSets
+    ? strengthSetsArraySchema.safeParse(input.strengthSets)
+    : null;
+
+  const profile = await getOrCreateProfile();
+  const thresholds = resolveThresholdsAtDate(
+    new Date().toISOString().slice(0, 10),
+    [],
+    profile
+  );
+  const est =
+    steps?.success && steps.data.length > 0
+      ? estimateWorkoutFromSteps(steps.data, input.sport, thresholds)
+      : null;
+
+  const id = crypto.randomUUID();
+  await db
+    .insert(workoutTemplates)
+    .values({
+      id,
+      name: input.name.trim(),
+      sport: input.sport,
+      description: input.description?.trim() || null,
+      estimatedDurationSec: est?.durationSec ?? null,
+      estimatedDistanceM: est?.distanceM ?? null,
+      estimatedTss: est?.tss ?? null,
+      structureJson: steps?.success ? JSON.stringify(steps.data) : null,
+      strengthSetsJson: sets?.success ? JSON.stringify(sets.data) : null,
+    })
+    .run();
+
+  revalidatePath("/");
+  return { ok: true, message: "Modèle de séance enregistré.", id };
+}
+
+export async function deleteTemplateAction(id: string): Promise<WorkoutActionResult> {
+  await db.delete(workoutTemplates).where(eq(workoutTemplates.id, id)).run();
+  revalidatePath("/");
+  return { ok: true, message: "Modèle supprimé." };
+}
+
+export async function importCoachWorkoutAction(
+  rawJson: string
+): Promise<WorkoutActionResult> {
+  let obj: unknown;
+  try {
+    const cleaned = rawJson
+      .replace(/^```(?:plansport-workout|json)?\s*/i, "")
+      .replace(/```\s*$/i, "")
+      .trim();
+    obj = JSON.parse(cleaned);
+  } catch {
+    return { ok: false, message: "JSON invalide. Vérifiez le bloc ```plansport-workout." };
+  }
+
+  const parsed = coachWorkoutImportSchema.safeParse(obj);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: `Schéma séance invalide : ${parsed.error.issues[0]?.message ?? ""}`,
+    };
+  }
+
+  const d = parsed.data;
+  const res = await upsertWorkoutAction({
+    date: d.date,
+    sport: d.sport,
+    status: "planned",
+    title: d.title,
+    notes: d.notes ?? null,
+    plannedDurationSec: d.plannedDurationSec ?? null,
+    plannedDistanceM: d.plannedDistanceM ?? null,
+    plannedTss: d.plannedTss ?? null,
+    structure: d.structure ?? null,
+    strengthSets: d.strengthSets ?? null,
+  });
+
+  if (res.ok && res.id) {
+    await db
+      .update(workouts)
+      .set({ source: "ai_import" })
+      .where(eq(workouts.id, res.id))
+      .run();
+  }
+  return res;
+}

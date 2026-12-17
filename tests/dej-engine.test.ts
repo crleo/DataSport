@@ -1,0 +1,340 @@
+import { describe, expect, it } from "vitest";
+import {
+  computeBmrBlack1996,
+  computeDailyDej,
+  DEFAULT_DEJ_CONSTANTS,
+} from "@/lib/nutrition/dej-engine";
+import { MET_CATEGORIES, MET_COMPENDIUM, searchMetCompendium } from "@/lib/nutrition/met-compendium";
+import { computePeriWorkoutProtocol } from "@/lib/nutrition/peri-workout";
+import { computeRedsRadar } from "@/lib/nutrition/reds-radar";
+import type { AthleteProfileRow, DailyMetActivityRow, NutritionEntryRow, WorkoutRow } from "@/db/schema";
+
+const profile: AthleteProfileRow = {
+  id: 1,
+  birthDate: "1992-06-15",
+  sex: "M",
+  heightCm: 178,
+  weightKg: 70,
+  runLt1Hr: 148,
+  runLt2Hr: 172,
+  runLt1PaceSec: 300,
+  runLt2PaceSec: 245,
+  vdot: 52,
+  bikeLt1Hr: 140,
+  bikeLt2Hr: 165,
+  bikeLt1Watts: 200,
+  bikeLt2Watts: 270,
+  swimCssSec100m: 105,
+  restingHr: 48,
+  maxHr: 190,
+  postureFactor: 1.1,
+  cyclingEfficiency: 0.23,
+  tefMode: "fixed_point",
+  targetProtGKg: 1.8,
+  minFatGKg: 1.1,
+  minFatDejPct: 0.2,
+  kcalOffset: 0,
+  autoDeductSportSteps: true,
+  dejConstantsJson: null,
+  goalName: null,
+  goalDate: null,
+  goalSport: null,
+  geminiApiKeyOverride: null,
+  geminiModelOverride: null,
+  updatedAt: "2026-01-01T00:00:00Z",
+};
+
+function makeWorkout(overrides: Partial<WorkoutRow>): WorkoutRow {
+  return {
+    id: "w1",
+    date: "2026-06-14",
+    startedAt: null,
+    sport: "run",
+    status: "completed",
+    title: "EF 10 km",
+    notes: null,
+    plannedDurationSec: 3000,
+    plannedDistanceM: 10000,
+    plannedElevationM: null,
+    plannedTss: 55,
+    structureJson: null,
+    durationSec: 3000,
+    movingDurationSec: 3000,
+    distanceM: 10000,
+    elevationGainM: 0,
+    avgHr: 145,
+    maxHr: 160,
+    avgPowerW: null,
+    normalizedPowerW: null,
+    workKj: null,
+    avgPaceSecKm: 300,
+    ngpSecKm: null,
+    avgCadence: null,
+    tss: 55,
+    intensityFactor: 0.8,
+    trimp: 75,
+    rpe: 5,
+    srpe: 250,
+    caloriesKcal: null,
+    strengthSetsJson: null,
+    analyticsVersion: 2,
+    analyticsJson: null,
+    source: "manual",
+    externalId: null,
+    fileHash: null,
+    createdAt: "2026-06-14T00:00:00Z",
+    updatedAt: "2026-06-14T00:00:00Z",
+    ...overrides,
+  };
+}
+
+describe("DEJ v4.1 Engine — Zero Double-Counting (precision 0.01 kcal)", () => {
+  it("computes Black et al. (1996) BMR with exact completed age (DATEDIF)", () => {
+    // Born 1992-06-15: on 2026-06-14 age is 33; on 2026-06-15 age is 34
+    const bmr33 = computeBmrBlack1996({ weightKg: 70, heightCm: 178, ageYears: 33, sex: "M" });
+    const expected = 1.083 * 70 ** 0.48 * 1.78 ** 0.5 * 33 ** -0.13 * 239.005736;
+    expect(Math.abs(bmr33 - expected)).toBeLessThan(0.01);
+
+    const dayBefore = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 0,
+      workouts: [],
+      metActivities: [],
+      entries: [],
+    });
+    const birthday = computeDailyDej({
+      date: "2026-06-15",
+      profile,
+      weightKg: 70,
+      rawSteps: 0,
+      workouts: [],
+      metActivities: [],
+      entries: [],
+    });
+    expect(dayBefore.ageYears).toBe(33);
+    expect(birthday.ageYears).toBe(34);
+  });
+
+  it("computes Mode A fixed-point TEF with exact S / (1 - tau) to 0.01 kcal", () => {
+    const res = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 0,
+      workouts: [],
+      metActivities: [],
+      entries: [],
+    });
+    const expectedDej = res.subtotalBeforeTef / (1 - DEFAULT_DEJ_CONSTANTS.tefFixedTau);
+    expect(Math.abs(res.dejKcal - expectedDej)).toBeLessThan(0.01);
+    expect(Math.abs(res.tefKcal - (res.dejKcal - res.subtotalBeforeTef))).toBeLessThan(0.01);
+  });
+
+  it("computes Mode B hybrid TEF (macros + directKcal at tau) to 0.01 kcal", () => {
+    const entries: NutritionEntryRow[] = [
+      {
+        id: "e1",
+        date: "2026-06-14",
+        loggedAt: "2026-06-14T12:00:00Z",
+        label: "Déjeuner",
+        entryType: "macros",
+        source: "manual",
+        proteinG: 40,
+        carbsMealG: 80,
+        carbsEffortG: 0,
+        fatG: 20,
+        directKcal: 0,
+        compositionNote: null,
+      },
+      {
+        id: "e2",
+        date: "2026-06-14",
+        loggedAt: "2026-06-14T16:00:00Z",
+        label: "Gel effort",
+        entryType: "effort_carbs",
+        source: "manual",
+        proteinG: 0,
+        carbsMealG: 0,
+        carbsEffortG: 60,
+        fatG: 0,
+        directKcal: 0,
+        compositionNote: null,
+      },
+      {
+        id: "e3",
+        date: "2026-06-14",
+        loggedAt: "2026-06-14T20:00:00Z",
+        label: "Restaurant estimation",
+        entryType: "direct_kcal",
+        source: "ai_photo",
+        proteinG: 0,
+        carbsMealG: 0,
+        carbsEffortG: 0,
+        fatG: 0,
+        directKcal: 850,
+        compositionNote: null,
+      },
+    ];
+
+    const res = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 0,
+      workouts: [],
+      metActivities: [],
+      entries,
+      overrides: { tefMode: "real_intake" },
+    });
+
+    const expectedTef =
+      0.25 * (4 * 40) +
+      0.075 * (4 * 80) +
+      0.035 * (4 * 60) +
+      0.025 * (9 * 20) +
+      DEFAULT_DEJ_CONSTANTS.tefFixedTau * 850;
+    expect(Math.abs(res.tefKcal - expectedTef)).toBeLessThan(0.01);
+    expect(Math.abs(res.dejKcal - (res.subtotalBeforeTef + expectedTef))).toBeLessThan(0.01);
+  });
+
+  it("auto-deducts running & ambulatory MET steps from rawSteps (zero double-counting)", () => {
+    const run = makeWorkout({ sport: "run", distanceM: 10000, durationSec: 3000 });
+    const hike: DailyMetActivityRow = {
+      id: "m1",
+      date: "2026-06-14",
+      compendiumCode: "17009",
+      label: "Randonnée",
+      category: "Marche & Randonnée",
+      met: 5.3,
+      durationMin: 30,
+      isAmbulatory: true,
+    };
+
+    const res = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 16000,
+      workouts: [run],
+      metActivities: [hike],
+      entries: [],
+    });
+
+    // 10 km * 1050 + 30 min * 110 = 10500 + 3300 = 13800 deducted -> 2200 net steps
+    expect(res.deductedSportSteps).toBe(13800);
+    expect(res.netSteps).toBe(2200);
+    expect(res.sportNetKcal).toBeGreaterThan(400);
+  });
+
+  it("computes cycling net energy via mechanical kJ / (4.1855 * eta) minus BMR_h", () => {
+    const ride = makeWorkout({
+      sport: "bike",
+      durationSec: 3600,
+      workKj: 720, // 200 W for 1h
+      avgPowerW: 200,
+      distanceM: 32000,
+    });
+    const res = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 0,
+      workouts: [ride],
+      metActivities: [],
+      entries: [],
+    });
+    const bmrH = res.bmrKcal / 24;
+    const expectedNet = 720 / (4.1855 * 0.23) - bmrH * 1;
+    expect(Math.abs(res.sportNetKcal - expectedNet)).toBeLessThan(0.05);
+  });
+
+  it("applies +5% EPOC on intense lower-body strength training", () => {
+    const legDay = makeWorkout({
+      sport: "strength",
+      title: "Muscu Jambes lourd",
+      durationSec: 3600,
+      rpe: 8,
+    });
+    const res = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 0,
+      workouts: [legDay],
+      metActivities: [],
+      entries: [],
+    });
+    expect(res.workoutsBreakdown[0]?.method).toContain("+5% EPOC");
+    const bmrH = res.bmrKcal / 24;
+    const expectedNet = 6.0 * 70 * 1 * 1.05 - bmrH;
+    expect(Math.abs(res.sportNetKcal - expectedNet)).toBeLessThan(0.05);
+  });
+
+  it("enforces bike strictly by Power (0 kcal + missingPower flag if completed ride has no watts)", () => {
+    const rideNoPower = makeWorkout({
+      sport: "bike",
+      status: "completed",
+      durationSec: 3600,
+      avgHr: 145,
+      workKj: null,
+      avgPowerW: null,
+    });
+    const res = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 0,
+      workouts: [rideNoPower],
+      metActivities: [],
+      entries: [],
+    });
+    expect(res.sportNetKcal).toBe(0);
+    expect(res.workoutsBreakdown[0]?.missingPower).toBe(true);
+  });
+
+  it("excludes cycling from MET compendium (17 non-cycling categories) and computes RED-S radar", () => {
+    expect(MET_CATEGORIES.length).toBe(17);
+    expect(MET_CATEGORIES).not.toContain("Cyclisme");
+    expect(searchMetCompendium("natation crawl").length).toBeGreaterThan(0);
+
+    const peri = computePeriWorkoutProtocol([makeWorkout({ durationSec: 6000 })], 70);
+    expect(peri.hasTraining).toBe(true);
+    expect(peri.intraCarbsGPerHour).toBe(60);
+
+    const lowDay = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 8000,
+      workouts: [makeWorkout({ durationSec: 5400, distanceM: 18000 })],
+      metActivities: [],
+      entries: [
+        {
+          id: "low",
+          date: "2026-06-14",
+          loggedAt: "2026-06-14T12:00:00Z",
+          label: "Faible apport",
+          entryType: "direct_kcal",
+          source: "manual",
+          proteinG: 0,
+          carbsMealG: 0,
+          carbsEffortG: 0,
+          fatG: 0,
+          directKcal: 1800,
+          compositionNote: null,
+        },
+      ],
+    });
+    const radar = computeRedsRadar({
+      profile,
+      elapsedDaysDej: [lowDay],
+      recentWellness: [],
+      tsb: -28,
+      acwr: 1.45,
+    });
+    expect(radar.riskLevel).toBe("high");
+    expect(radar.energyAvailabilityKcalKgFfm).toBeLessThan(30);
+  });
+});

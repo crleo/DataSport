@@ -1,0 +1,220 @@
+"use client";
+
+import * as React from "react";
+import { Download, Pencil, Trash2 } from "lucide-react";
+import type { WorkoutRow } from "@/db/schema";
+import { SPORT_LABELS } from "@/lib/schemas/settings";
+import type { StrengthSet, WorkoutAnalyticsData, WorkoutStep } from "@/lib/schemas/workout";
+import { deleteWorkoutAction } from "@/actions/workouts";
+import { formatDuration, formatPace } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { WorkoutStreamChart } from "./WorkoutStreamChart";
+
+function safeParse<T>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export function WorkoutDetailSheet({
+  workout,
+  onClose,
+  onEdit,
+}: {
+  workout: WorkoutRow | null;
+  onClose: () => void;
+  onEdit: (w: WorkoutRow) => void;
+}) {
+  const [deleting, setDeleting] = React.useState(false);
+  if (!workout) return null;
+
+  const analytics = safeParse<WorkoutAnalyticsData>(workout.analyticsJson);
+  const steps = safeParse<WorkoutStep[]>(workout.structureJson);
+  const strength = safeParse<StrengthSet[]>(workout.strengthSetsJson);
+  const totalZoneSec = analytics
+    ? analytics.zoneSec.z1 + analytics.zoneSec.z2 + analytics.zoneSec.z3
+    : 0;
+
+  async function onDelete() {
+    if (!workout) return;
+    setDeleting(true);
+    await deleteWorkoutAction(workout.id);
+    setDeleting(false);
+    onClose();
+  }
+
+  return (
+    <Sheet open={Boolean(workout)} onOpenChange={(o) => !o && onClose()}>
+      <SheetContent className="space-y-4">
+        <div className="space-y-1.5">
+          <div className="flex items-center gap-2">
+            <Badge>{SPORT_LABELS[workout.sport]}</Badge>
+            <Badge variant={workout.status === "completed" ? "success" : "secondary"}>
+              {workout.status === "completed"
+                ? "Réalisée"
+                : workout.status === "skipped"
+                  ? "Annulée"
+                  : "Planifiée"}
+            </Badge>
+            <span className="text-xs text-muted-foreground">{workout.date}</span>
+          </div>
+          <SheetTitle>{workout.title}</SheetTitle>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+          <div className="rounded-lg bg-secondary/50 p-2.5">
+            <p className="text-muted-foreground">Durée</p>
+            <p className="font-semibold text-sm">
+              {formatDuration(workout.durationSec ?? workout.plannedDurationSec)}
+            </p>
+            {workout.plannedDurationSec && workout.durationSec ? (
+              <p className="text-[10px] text-muted-foreground">
+                Prévu : {formatDuration(workout.plannedDurationSec)}
+              </p>
+            ) : null}
+          </div>
+          <div className="rounded-lg bg-secondary/50 p-2.5">
+            <p className="text-muted-foreground">Distance</p>
+            <p className="font-semibold text-sm">
+              {((workout.distanceM ?? workout.plannedDistanceM ?? 0) / 1000).toFixed(1)} km
+            </p>
+          </div>
+          <div className="rounded-lg bg-secondary/50 p-2.5">
+            <p className="text-muted-foreground">TSS / IF</p>
+            <p className="font-semibold text-sm">
+              {Math.round(workout.tss ?? workout.plannedTss ?? 0)}
+              {workout.intensityFactor ? ` (${workout.intensityFactor.toFixed(2)})` : ""}
+            </p>
+          </div>
+          <div className="rounded-lg bg-secondary/50 p-2.5">
+            <p className="text-muted-foreground">FC / Puiss. / Allure</p>
+            <p className="font-semibold text-sm">
+              {workout.avgHr ? `${Math.round(workout.avgHr)} bpm` : "—"}
+              {workout.normalizedPowerW ? ` · ${Math.round(workout.normalizedPowerW)}W` : ""}
+              {workout.sport === "run" && workout.avgPaceSecKm
+                ? ` · ${formatPace(workout.avgPaceSecKm)}`
+                : ""}
+            </p>
+          </div>
+        </div>
+
+        {analytics && totalZoneSec > 0 && (
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-xs">
+              <span className="font-semibold">Distribution 3 Zones ({analytics.zoneSource})</span>
+              {analytics.decouplingPct != null && (
+                <span className="text-muted-foreground">
+                  Découplage : <strong>{analytics.decouplingPct}%</strong>
+                </span>
+              )}
+            </div>
+            <div className="flex h-3 w-full overflow-hidden rounded-full bg-secondary">
+              <div
+                className="bg-emerald-500"
+                style={{ width: `${(analytics.zoneSec.z1 / totalZoneSec) * 100}%` }}
+                title={`Z1: ${formatDuration(analytics.zoneSec.z1)}`}
+              />
+              <div
+                className="bg-amber-500"
+                style={{ width: `${(analytics.zoneSec.z2 / totalZoneSec) * 100}%` }}
+                title={`Z2: ${formatDuration(analytics.zoneSec.z2)}`}
+              />
+              <div
+                className="bg-rose-500"
+                style={{ width: `${(analytics.zoneSec.z3 / totalZoneSec) * 100}%` }}
+                title={`Z3: ${formatDuration(analytics.zoneSec.z3)}`}
+              />
+            </div>
+            <div className="flex justify-between text-[11px] text-muted-foreground">
+              <span>Z1 {Math.round((analytics.zoneSec.z1 / totalZoneSec) * 100)}%</span>
+              <span>Z2 {Math.round((analytics.zoneSec.z2 / totalZoneSec) * 100)}%</span>
+              <span>Z3 {Math.round((analytics.zoneSec.z3 / totalZoneSec) * 100)}%</span>
+            </div>
+          </div>
+        )}
+
+        {steps && steps.length > 0 && (
+          <div className="space-y-1 text-xs">
+            <p className="font-semibold">Structure prévue</p>
+            <ul className="space-y-1 rounded-lg border border-border p-2.5 bg-secondary/20">
+              {steps.map((s, i) =>
+                s.type === "repeat" ? (
+                  <li key={i}>
+                    <strong>{s.repeats}×</strong> (
+                    {s.steps
+                      .map(
+                        (sub) =>
+                          `${sub.label ?? sub.type} ${formatDuration(sub.durationSec)} ${sub.targetZone}`
+                      )
+                      .join(" + ")}
+                    )
+                  </li>
+                ) : (
+                  <li key={i}>
+                    {s.label ?? s.type} · {formatDuration(s.durationSec)} ·{" "}
+                    <strong>{s.targetZone}</strong>
+                  </li>
+                )
+              )}
+            </ul>
+          </div>
+        )}
+
+        {strength && strength.length > 0 && (
+          <div className="space-y-1 text-xs">
+            <p className="font-semibold">
+              Musculation ({analytics?.mechanicalTonnageKg ?? 0} kg tonnage)
+            </p>
+            <ul className="space-y-1 rounded-lg border border-border p-2.5">
+              {strength.map((s, i) => (
+                <li key={i} className="flex justify-between">
+                  <span>{s.exercise}</span>
+                  <span className="text-muted-foreground">
+                    {s.sets}×{s.reps} @ {s.loadKg} kg
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {workout.status === "completed" && (
+          <div className="space-y-1.5">
+            <p className="text-xs font-semibold">Séries temporelles</p>
+            <WorkoutStreamChart workoutId={workout.id} />
+          </div>
+        )}
+
+        {workout.notes && (
+          <p className="text-xs text-muted-foreground whitespace-pre-wrap border-t border-border pt-3">
+            {workout.notes}
+          </p>
+        )}
+
+        <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-border">
+          <Button variant="destructive" size="sm" onClick={onDelete} disabled={deleting}>
+            <Trash2 className="h-3.5 w-3.5" />
+            Supprimer
+          </Button>
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <a href={`/api/workouts/${workout.id}/export-fit`}>
+                <Download className="h-3.5 w-3.5" />
+                Export .fit
+              </a>
+            </Button>
+            <Button size="sm" onClick={() => onEdit(workout)}>
+              <Pencil className="h-3.5 w-3.5" />
+              Modifier
+            </Button>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}

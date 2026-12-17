@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* Light theme (optional toggle) — crisp monochrome */
+:root {
+  --background: #f6f7f9;
+  --foreground: #090a0d;
+  --card: #ffffff;
+  --card-foreground: #090a0d;
+  --popover: #ffffff;
+  --popover-foreground: #090a0d;
+  --primary: #111216;
+  --primary-foreground: #fafafa;
+  --secondary: #eceef2;
+  --secondary-foreground: #090a0d;
+  --muted: #eceef2;
+  --muted-foreground: #5f6573;
+  --accent: #e4e7ec;
+  --accent-foreground: #090a0d;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #dfe3ea;
+  --input: #cbd2dd;
+  --ring: #181a20;
+  --radius: 0.875rem;
+}
+
+/* Whoop-inspired obsidian dark theme (default) */
+.dark {
+  --background: #060709;
+  --foreground: #f4f5f7;
+  --card: #101216;
+  --card-foreground: #f4f5f7;
+  --popover: #15181e;
+  --popover-foreground: #f4f5f7;
+  --primary: #f4f5f7;
+  --primary-foreground: #090a0d;
+  --secondary: #191c23;
+  --secondary-foreground: #e5e7eb;
+  --muted: #15181e;
+  --muted-foreground: #8b92a1;
+  --accent: #1f232c;
+  --accent-foreground: #f4f5f7;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #20242d;
+  --input: #2b303c;
+  --ring: #d4d7de;
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-foreground/15;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
+  }
+}

@@ -1,0 +1,13 @@
+services:
+  datasport:
+    build: .
+    container_name: datasport
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      - DATABASE_PATH=/app/data/plansport.db
+    volumes:
+      - ./data:/app/data
