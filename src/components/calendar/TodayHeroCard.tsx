@@ -1,19 +1,31 @@
 "use client";
 
 import * as React from "react";
+import { motion } from "motion/react";
 import { Check, CheckCircle2, Download, Plus, Sparkles, ChevronRight } from "lucide-react";
 import type { WorkoutRow } from "@/db/schema";
+import type { SportType } from "@/lib/schemas/settings";
 import { completeWorkoutQuickAction } from "@/actions/workouts";
 import { formatFrDateLabel } from "@/lib/date";
 import { formatDuration, formatPace } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/components/ui/toast";
+import { SPRING_SOFT } from "@/components/ui/motion-primitives";
 import { SPORT_ACCENT } from "./sport-styles";
 import { WorkoutStructureBars } from "./WorkoutStructureBars";
 
+const HERO_GRADIENT: Record<SportType, string> = {
+  run: "border-sky-500/35 from-sky-500/14 via-card to-cyan-500/8",
+  bike: "border-emerald-500/35 from-emerald-500/14 via-card to-teal-500/8",
+  swim: "border-cyan-500/35 from-cyan-500/14 via-card to-sky-500/8",
+  strength: "border-amber-500/35 from-amber-500/14 via-card to-orange-500/8",
+  mobility: "border-violet-500/35 from-violet-500/14 via-card to-fuchsia-500/8",
+  other: "border-sky-500/30 from-sky-500/10 via-card to-emerald-500/6",
+};
+
 /**
- * Campus Coach-inspired hero card putting today's workout(s) front and center
- * with visual Z1/Z2/Z3 intensity bars and 1-tap completion.
+ * Campus Coach-inspired hero card with dynamic sport aura,
+ * visual Z1/Z2/Z3 intensity bars, spring feedback, and 1-tap completion.
  */
 export function TodayHeroCard({
   today,
@@ -27,6 +39,7 @@ export function TodayHeroCard({
   onCreateToday: () => void;
 }) {
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const primarySport: SportType = todayWorkouts[0]?.sport ?? "other";
 
   async function onQuickComplete(e: React.MouseEvent, w: WorkoutRow) {
     e.stopPropagation();
@@ -37,14 +50,19 @@ export function TodayHeroCard({
   }
 
   return (
-    <div className="ds-fade-up rounded-2xl border border-sky-500/30 bg-gradient-to-br from-sky-500/10 via-card to-emerald-500/5 p-3.5 sm:p-4 space-y-3">
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={SPRING_SOFT}
+      className={`ds-surface rounded-2xl border bg-gradient-to-br p-3.5 sm:p-4 space-y-3 ${HERO_GRADIENT[primarySport]}`}
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-300">
+          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/18 border border-sky-400/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-300">
             <Sparkles className="h-3 w-3" />
             Aujourd&apos;hui
           </span>
-          <span className="text-xs font-medium text-muted-foreground truncate">
+          <span className="text-xs font-semibold text-muted-foreground truncate">
             {formatFrDateLabel(today)}
           </span>
         </div>
@@ -55,9 +73,9 @@ export function TodayHeroCard({
       </div>
 
       {todayWorkouts.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border bg-card/60 px-3.5 py-3 flex items-center justify-between gap-2">
+        <div className="rounded-xl border border-dashed border-border bg-card/65 px-3.5 py-3 flex items-center justify-between gap-2">
           <div>
-            <p className="text-sm font-semibold">Journée repos</p>
+            <p className="text-sm font-bold">Journée repos</p>
             <p className="text-xs text-muted-foreground">
               Aucune séance prévue aujourd&apos;hui — profite pour récupérer.
             </p>
@@ -77,20 +95,21 @@ export function TodayHeroCard({
             const tss = isCompleted ? (w.tss ?? w.plannedTss) : w.plannedTss;
 
             return (
-              <div
+              <motion.div
                 key={w.id}
+                whileTap={{ scale: 0.985 }}
                 onClick={() => onSelect(w)}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") onSelect(w);
                 }}
-                className={`ds-card-interactive rounded-xl border border-border border-l-4 ${accent.border} bg-card/90 p-3 space-y-2.5 cursor-pointer hover:border-foreground/25`}
+                className={`rounded-xl border border-border border-l-4 ${accent.border} bg-card/90 p-3 space-y-2.5 cursor-pointer hover:border-foreground/25 transition-colors`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1">
                     <div className="flex items-center gap-1.5">
-                      <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md ${accent.badge}`}>
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${accent.badge}`}>
                         {accent.short}
                       </span>
                       {isCompleted && (
@@ -139,11 +158,11 @@ export function TodayHeroCard({
                     </Button>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }
