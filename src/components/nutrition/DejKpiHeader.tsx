@@ -38,8 +38,6 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
     },
   ];
 
-  const missingPowerWorkouts = dej.workoutsBreakdown.filter((w) => w.missingPower);
-
   return (
     <Card>
       <CardContent className="p-4 space-y-4">
@@ -121,18 +119,19 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
           </div>
 
           {/* Recommended daily Macros circular chart (Glucides / Protéines / Lipides) */}
-          <div className="md:col-span-5 flex items-center gap-3 rounded-xl border border-border/80 bg-secondary/25 p-3">
-            <div className="h-28 w-28 shrink-0">
+          <div className="md:col-span-5 flex flex-col xs:flex-row sm:flex-row items-center gap-3 rounded-xl border border-border/80 bg-secondary/25 p-3 min-w-0">
+            <div className="h-24 w-24 sm:h-28 sm:w-28 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={recommendedChart}
                     dataKey="kcal"
                     nameKey="name"
-                    innerRadius={30}
-                    outerRadius={48}
+                    innerRadius={26}
+                    outerRadius={42}
                     paddingAngle={3}
                     stroke="none"
+                    isAnimationActive={false}
                   >
                     {recommendedChart.map((entry, idx) => (
                       <Cell key={entry.name} fill={MACRO_COLORS[idx]} />
@@ -151,7 +150,7 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
               </ResponsiveContainer>
             </div>
 
-            <div className="flex-1 space-y-1.5 text-xs">
+            <div className="flex-1 w-full min-w-0 space-y-1.5 text-xs">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
                 Répartition recommandée / jour
               </p>
@@ -173,13 +172,6 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
             </div>
           </div>
         </div>
-
-        {missingPowerWorkouts.length > 0 && (
-          <p className="text-xs text-amber-400 border-t border-border pt-2.5">
-            Vélo 100 % Puissance : renseignez les watts moyens sur{" "}
-            {missingPowerWorkouts.map((w) => `« ${w.title} »`).join(", ")} pour inclure leur dépense dans la DEJ.
-          </p>
-        )}
       </CardContent>
     </Card>
   );

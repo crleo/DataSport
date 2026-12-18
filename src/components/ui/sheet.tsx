@@ -19,20 +19,20 @@ export function SheetContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/60" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed z-50 overflow-y-auto border-border bg-card p-5 shadow-2xl focus:outline-none",
+          "fixed z-50 overflow-y-auto overscroll-contain border-border bg-card px-4 sm:px-5 shadow-2xl focus:outline-none",
           side === "right"
-            ? "inset-y-0 right-0 h-full w-full max-w-xl border-l"
-            : "inset-x-0 bottom-0 max-h-[85vh] rounded-t-2xl border-t",
+            ? "inset-y-0 right-0 h-dvh w-full max-w-xl border-l pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            : "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-2xl border-t pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",
           className
         )}
         {...props}
       >
         {children}
         <DialogPrimitive.Close
-          className="absolute right-4 top-4 rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
+          className="absolute right-4 top-[max(1rem,env(safe-area-inset-top))] rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
           aria-label="Fermer"
         >
           <X className="h-4 w-4" />

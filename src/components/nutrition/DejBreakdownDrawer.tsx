@@ -56,7 +56,7 @@ export function DejBreakdownDrawer({
       <SheetContent className="space-y-4 text-xs">
         <SheetTitle>Audit mathématique DEJ v4.1 ({dej.date})</SheetTitle>
 
-        <form onSubmit={saveQuickOptions} className="grid grid-cols-3 gap-2 rounded-lg border border-border p-3 bg-secondary/25 items-end">
+        <form onSubmit={saveQuickOptions} className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-lg border border-border p-3 bg-secondary/25 items-end">
           <div className="space-y-1">
             <Label>Pas bruts montre</Label>
             <Input type="number" min="0" value={rawSteps} onChange={(e) => setRawSteps(e.target.value)} />
@@ -72,7 +72,7 @@ export function DejBreakdownDrawer({
             <Label>Offset (kcal)</Label>
             <Input type="number" step="50" value={offset} onChange={(e) => setOffset(e.target.value)} />
           </div>
-          <div className="col-span-3 flex justify-end">
+          <div className="sm:col-span-3 flex justify-end">
             <Button type="submit" size="sm" disabled={saving}>
               {saving ? "..." : "Recalculer la journée"}
             </Button>

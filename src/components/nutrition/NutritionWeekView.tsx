@@ -54,7 +54,7 @@ export function NutritionWeekView({
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
         <Card>
           <CardContent className="p-3.5">
             <p className="text-[11px] text-muted-foreground">
@@ -91,7 +91,7 @@ export function NutritionWeekView({
       </div>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <CardTitle>DEJ vs Apports vs Poids</CardTitle>
           <div className="inline-flex rounded-lg bg-secondary p-0.5 text-xs">
             {([7, 28] as const).map((n) => (
@@ -130,9 +130,9 @@ export function NutritionWeekView({
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar yAxisId="kcal" dataKey="Apports" fill="#0ea5e9" radius={[4, 4, 0, 0]} />
-                <Line yAxisId="kcal" type="monotone" dataKey="DEJ" stroke="#f97316" strokeWidth={2} dot={false} />
-                <Line yAxisId="kg" type="monotone" dataKey="Poids" stroke="#10b981" strokeWidth={2} dot={{ r: 2 }} />
+                <Bar yAxisId="kcal" dataKey="Apports" fill="#0ea5e9" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Line yAxisId="kcal" type="monotone" dataKey="DEJ" stroke="#f97316" strokeWidth={2} dot={false} isAnimationActive={false} />
+                <Line yAxisId="kg" type="monotone" dataKey="Poids" stroke="#10b981" strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>

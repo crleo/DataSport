@@ -41,9 +41,12 @@ export function RingGauge({
           : "stroke-foreground";
 
   return (
-    <div className={cn("flex flex-col items-center gap-1.5", className)}>
-      <div className="relative flex items-center justify-center" style={{ width: size, height: size }}>
-        <svg width={size} height={size} className="-rotate-90">
+    <div className={cn("flex flex-col items-center gap-1 min-w-0 w-full", className)}>
+      <div
+        className="relative flex items-center justify-center w-full aspect-square"
+        style={{ maxWidth: size, maxHeight: size }}
+      >
+        <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-full -rotate-90">
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -61,21 +64,21 @@ export function RingGauge({
             strokeLinecap="round"
             strokeDasharray={circ}
             strokeDashoffset={dashOffset}
-            className={cn("transition-all duration-500", strokeClass)}
+            className={cn("transition-[stroke-dashoffset] duration-300", strokeClass)}
           />
         </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-1">
-          <span className="text-base font-bold tracking-tight tabular-nums leading-none">
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-1.5">
+          <span className="text-sm sm:text-base font-bold tracking-tight tabular-nums leading-none">
             {valueText}
           </span>
           {sublabel && (
-            <span className="text-[10px] text-muted-foreground mt-0.5 leading-none">
+            <span className="text-[9px] sm:text-[10px] text-muted-foreground mt-0.5 leading-none max-w-full truncate">
               {sublabel}
             </span>
           )}
         </div>
       </div>
-      <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground text-center">
+      <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-muted-foreground text-center leading-tight">
         {label}
       </span>
     </div>

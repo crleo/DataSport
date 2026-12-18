@@ -106,7 +106,7 @@ export function QuickIntakeBar({
             </div>
           ) : (
             <div className="sm:col-span-4 space-y-1">
-              <Label>Glucides effort (g — TEF 3,5 %)</Label>
+              <Label>Glucides effort (g)</Label>
               <Input
                 type="number"
                 min="1"

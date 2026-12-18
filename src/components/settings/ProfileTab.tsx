@@ -41,7 +41,7 @@ export function ProfileTab({ profile }: { profile: AthleteProfileRow }) {
     <form onSubmit={onSubmit} className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Anthropométrie (base DEJ v4.1 & physiologie)</CardTitle>
+          <CardTitle>Anthropométrie</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
@@ -95,7 +95,7 @@ export function ProfileTab({ profile }: { profile: AthleteProfileRow }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Objectif principal (bandeau J-XX du calendrier)</CardTitle>
+          <CardTitle>Objectif principal</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <div className="space-y-1 sm:col-span-1">

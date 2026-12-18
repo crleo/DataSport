@@ -55,8 +55,13 @@ export function ImportDropzoneDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="w-full justify-start md:w-full">
-          <Upload className="h-4 w-4" />
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label="Importer séance"
+          className="h-8 w-8 p-0 justify-center md:h-8 md:w-full md:px-3 md:justify-start md:border md:border-border md:bg-transparent md:hover:bg-secondary"
+        >
+          <Upload className="h-4 w-4 shrink-0" />
           <span className="hidden md:inline">Importer séance</span>
         </Button>
       </DialogTrigger>

@@ -19,8 +19,8 @@ export function RedsRadarCard({ report }: { report: RedsRadarReport }) {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
-        <div className="flex items-center gap-2">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <div className="flex items-center gap-2 min-w-0">
           {report.riskLevel === "high" ? (
             <ShieldAlert className="h-4 w-4 text-rose-500" />
           ) : report.riskLevel === "moderate" ? (
@@ -50,11 +50,12 @@ export function RedsRadarCard({ report }: { report: RedsRadarReport }) {
               key={sig.key}
               className="flex items-start justify-between gap-2 rounded-lg border border-border px-2.5 py-2"
             >
-              <div>
+              <div className="min-w-0">
                 <p className="font-medium">{sig.label}</p>
                 <p className="text-[11px] text-muted-foreground">{sig.detail}</p>
               </div>
               <Badge
+                className="shrink-0"
                 variant={
                   sig.status === "alert"
                     ? "danger"

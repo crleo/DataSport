@@ -61,7 +61,7 @@ export function WhoopDailyRings({
 
   return (
     <Card>
-      <CardContent className="p-4 grid grid-cols-3 gap-2 items-center">
+      <CardContent className="p-3 sm:p-4 grid grid-cols-3 gap-2 items-center">
         <RingGauge
           value={recovery ?? 0}
           max={100}

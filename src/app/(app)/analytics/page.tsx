@@ -25,12 +25,7 @@ export default async function AnalyticsPage({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight">Analyse &amp; Volume</h1>
-          <p className="text-xs text-muted-foreground">
-            PMC, 3 zones, découplage, PRs, suggestions seuils, interférences &amp; RED-S.
-          </p>
-        </div>
+        <h1 className="text-lg font-bold tracking-tight">Analyse &amp; Volume</h1>
 
         <div className="flex items-center gap-1">
           {(["28d", "90d", "180d"] as const).map((r) => (
@@ -48,7 +43,7 @@ export default async function AnalyticsPage({
 
       {/* Whoop-style circular overview strip */}
       <Card>
-        <CardContent className="p-4 grid grid-cols-3 gap-2 items-center">
+        <CardContent className="p-3 sm:p-4 grid grid-cols-3 gap-2 items-center">
           <RingGauge
             value={Math.min(100, data.pmc.current.ctl)}
             max={100}

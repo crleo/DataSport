@@ -17,9 +17,9 @@ function LeafRow({
   onRemove: () => void;
 }) {
   return (
-    <div className="grid grid-cols-12 gap-1.5 items-center">
+    <div className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 items-center">
       <NativeSelect
-        className="col-span-3 h-8 text-xs"
+        className="col-span-3 sm:col-span-3 h-9 sm:h-8 text-base sm:text-xs"
         value={step.type}
         onChange={(e) =>
           onChange({ ...step, type: e.target.value as LeafWorkoutStep["type"] })
@@ -31,7 +31,7 @@ function LeafRow({
         <option value="cooldown">Retour calme</option>
       </NativeSelect>
       <Input
-        className="col-span-3 h-8 text-xs"
+        className="col-span-2 sm:col-span-3 h-9 sm:h-8 text-base sm:text-xs"
         type="number"
         min="1"
         placeholder="Min"
@@ -44,7 +44,7 @@ function LeafRow({
         }
       />
       <NativeSelect
-        className="col-span-2 h-8 text-xs"
+        className="col-span-1 sm:col-span-2 h-9 sm:h-8 px-1.5 sm:px-3 text-base sm:text-xs"
         value={step.targetZone}
         onChange={(e) =>
           onChange({ ...step, targetZone: e.target.value as ZoneKey })
@@ -55,7 +55,7 @@ function LeafRow({
         <option value="Z3">Z3</option>
       </NativeSelect>
       <Input
-        className="col-span-3 h-8 text-xs"
+        className="col-span-5 sm:col-span-3 h-9 sm:h-8 text-base sm:text-xs"
         placeholder="Libellé"
         value={step.label ?? ""}
         onChange={(e) => onChange({ ...step, label: e.target.value || undefined })}
@@ -64,7 +64,7 @@ function LeafRow({
         type="button"
         variant="ghost"
         size="icon"
-        className="col-span-1 h-8 w-8"
+        className="col-span-1 h-9 w-9 sm:h-8 sm:w-8 justify-self-end"
         onClick={onRemove}
         aria-label="Retirer bloc"
       >
@@ -109,8 +109,8 @@ export function StepBuilder({
 
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 bg-secondary/25">
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold">Structure 3 zones (WorkoutStep[])</span>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold">Structure</span>
         <div className="flex gap-1.5">
           <Button type="button" variant="outline" size="sm" onClick={addLeaf}>
             <Plus className="h-3.5 w-3.5" />
@@ -123,11 +123,7 @@ export function StepBuilder({
         </div>
       </div>
 
-      {steps.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
-          Optionnel : ajoutez des blocs pour estimer automatiquement durée, distance et TSS.
-        </p>
-      ) : (
+      {steps.length > 0 && (
         <div className="space-y-2">
           {steps.map((step, idx) =>
             step.type === "repeat" ? (
@@ -142,7 +138,7 @@ export function StepBuilder({
                       type="number"
                       min="2"
                       max="50"
-                      className="h-7 w-14 text-xs"
+                      className="h-8 sm:h-7 w-16 text-base sm:text-xs"
                       value={step.repeats}
                       onChange={(e) =>
                         updateAt(idx, {

@@ -13,7 +13,7 @@ export function Load3dFosterCard({
 }) {
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
         <CardTitle>Charge 3D &amp; Monotonie de Foster (7j / 28j)</CardTitle>
         <Badge variant={foster.alertHighMonotony ? "danger" : "success"}>
           Monotonie {foster.monotony}
@@ -21,7 +21,7 @@ export function Load3dFosterCard({
         </Badge>
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <div className="rounded-lg bg-secondary/50 p-2.5">
             <p className="text-muted-foreground">Métabolique (7j / 28j)</p>
             <p className="font-semibold text-sm">

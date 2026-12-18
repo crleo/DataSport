@@ -7,7 +7,7 @@ export function DecouplingCard({ points }: { points: DecouplingPoint[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Découplage aérobie (Pw:Hr / Pa:Hr — cible &lt; 5 %)</CardTitle>
+        <CardTitle>Découplage aérobie</CardTitle>
       </CardHeader>
       <CardContent>
         {points.length === 0 ? (

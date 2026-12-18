@@ -103,8 +103,8 @@ export function RaceSplitsCard({
           <CardTitle>Découpage km par km ({splits.length} segments)</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="max-h-80 overflow-y-auto">
-            <table className="w-full text-xs tabular-nums">
+          <div className="max-h-80 overflow-auto">
+            <table className="w-full text-xs tabular-nums whitespace-nowrap">
               <thead>
                 <tr className="border-b border-border text-left text-muted-foreground">
                   <th className="py-1.5 pr-2">Km</th>

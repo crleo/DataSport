@@ -41,7 +41,7 @@ export function VolumeChart({ buckets }: { buckets: WeeklyVolumeBucket[] }) {
   return (
     <Card>
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-        <CardTitle>Volume hebdomadaire (cliquer une semaine pour ouvrir)</CardTitle>
+        <CardTitle>Volume hebdomadaire</CardTitle>
         <div className="inline-flex rounded-lg bg-secondary p-0.5 text-xs">
           {(
             [
@@ -82,11 +82,11 @@ export function VolumeChart({ buckets }: { buckets: WeeklyVolumeBucket[] }) {
               {metric === "hours" ? (
                 <>
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="Course" stackId="a" fill="#0ea5e9" onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Vélo" stackId="a" fill="#10b981" onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Natation" stackId="a" fill="#06b6d4" onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Muscu" stackId="a" fill="#f59e0b" onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Autre" stackId="a" fill="#8b5cf6" radius={[4, 4, 0, 0]} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Course" stackId="a" fill="#0ea5e9" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Vélo" stackId="a" fill="#10b981" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Natation" stackId="a" fill="#06b6d4" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Muscu" stackId="a" fill="#f59e0b" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Autre" stackId="a" fill="#8b5cf6" radius={[4, 4, 0, 0]} isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
                 </>
               ) : (
                 <Bar
@@ -94,6 +94,7 @@ export function VolumeChart({ buckets }: { buckets: WeeklyVolumeBucket[] }) {
                   name={metric === "km" ? "Kilomètres" : metric === "elev" ? "D+ (m)" : "TSS"}
                   fill="#0ea5e9"
                   radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
                   onClick={(d) => handleBarClick(d.payload)}
                 />
               )}

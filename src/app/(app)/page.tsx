@@ -1,5 +1,6 @@
 import { getCalendarWeekData } from "@/db/queries/calendar";
 import { computeDejForDateRange } from "@/db/queries/nutrition";
+import { getWeekDates, todayIso } from "@/lib/date";
 import { GoalCountdownBanner } from "@/components/calendar/GoalCountdownBanner";
 import { WhoopDailyRings } from "@/components/calendar/WhoopDailyRings";
 import { WellnessCard } from "@/components/calendar/WellnessCard";
@@ -13,17 +14,23 @@ export default async function CalendarPage({
   searchParams: Promise<{ week?: string }>;
 }) {
   const params = await searchParams;
-  const data = await getCalendarWeekData(params.week);
-  const dejRange = await computeDejForDateRange(data.weekDates[0], data.weekDates[6]);
+  const today = todayIso();
+  const anchor = params.week && /^\d{4}-\d{2}-\d{2}$/.test(params.week) ? params.week : today;
+  const weekDates = getWeekDates(anchor);
+  const includesToday = today >= weekDates[0] && today <= weekDates[6];
+
+  const [data, dejRange, todayDejRange] = await Promise.all([
+    getCalendarWeekData(params.week),
+    computeDejForDateRange(weekDates[0], weekDates[6]),
+    includesToday ? Promise.resolve(null) : computeDejForDateRange(today, today),
+  ]);
 
   const dejByDate: Record<string, number> = {};
   for (const d of dejRange.days) {
     dejByDate[d.date] = d.dejKcal;
   }
 
-  const todayDejObj =
-    dejRange.byDate[data.today] ??
-    (await computeDejForDateRange(data.today, data.today)).byDate[data.today];
+  const todayDejObj = dejRange.byDate[data.today] ?? todayDejRange?.byDate[data.today];
 
   return (
     <div className="space-y-4">

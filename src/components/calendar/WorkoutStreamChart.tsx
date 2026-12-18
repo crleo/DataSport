@@ -90,6 +90,7 @@ export function WorkoutStreamChart({ workoutId }: { workoutId: string }) {
               stroke="#ef4444"
               dot={false}
               strokeWidth={1.5}
+              isAnimationActive={false}
             />
           )}
           {hasPower && (
@@ -100,6 +101,7 @@ export function WorkoutStreamChart({ workoutId }: { workoutId: string }) {
               stroke="#10b981"
               dot={false}
               strokeWidth={1.5}
+              isAnimationActive={false}
             />
           )}
           {!hasPower && hasElev && (
@@ -110,6 +112,7 @@ export function WorkoutStreamChart({ workoutId }: { workoutId: string }) {
               stroke="#0ea5e9"
               dot={false}
               strokeWidth={1.5}
+              isAnimationActive={false}
             />
           )}
         </LineChart>

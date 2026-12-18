@@ -112,10 +112,10 @@ export function CoachChatClient({
         />
       </Card>
 
-      <Card className="md:col-span-9 flex flex-col min-h-[68vh] max-h-[76vh]">
-        <div className="flex items-center justify-between px-4 py-3 border-b border-border text-xs">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4" />
+      <Card className="md:col-span-9 flex flex-col min-h-[58dvh] max-h-[72dvh] md:min-h-[68dvh] md:max-h-[76dvh] min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-border text-xs">
+          <div className="flex flex-wrap items-center gap-2 min-w-0">
+            <Sparkles className="h-4 w-4 shrink-0" />
             <span className="font-semibold">Coach DataSport · Gemini</span>
             <Badge variant="secondary">{geminiModel}</Badge>
           </div>
@@ -158,7 +158,7 @@ export function CoachChatClient({
                       : "bg-secondary/70 text-foreground border border-border"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap">{m.content}</p>
+                  <p className="whitespace-pre-wrap break-words">{m.content}</p>
                   {m.suggestedWorkoutJson && (
                     <SuggestedWorkoutCard workoutJson={m.suggestedWorkoutJson} />
                   )}
@@ -187,7 +187,7 @@ export function CoachChatClient({
         >
           <Textarea
             rows={2}
-            className="min-h-[44px] max-h-28 text-xs resize-none"
+            className="min-h-[44px] max-h-28 text-base md:text-xs resize-none"
             placeholder="Pose une question sur ta charge, ta récupération, ta nutrition ou demande une séance..."
             value={input}
             onChange={(e) => setInput(e.target.value)}

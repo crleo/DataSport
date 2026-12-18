@@ -30,7 +30,7 @@ export function StrengthSetsEditor({
 
   return (
     <div className="space-y-2 rounded-lg border border-border p-3 bg-secondary/25">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="text-xs">
           <span className="font-semibold">Exercices Muscu / Mobilité</span>
           {summary.tonnageKg > 0 && (
@@ -46,15 +46,15 @@ export function StrengthSetsEditor({
       </div>
 
       {sets.map((s, idx) => (
-        <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+        <div key={idx} className="grid grid-cols-6 sm:grid-cols-12 gap-1.5 items-center">
           <Input
-            className="col-span-4 h-8 text-xs"
+            className="col-span-4 sm:col-span-4 h-9 sm:h-8 text-base sm:text-xs"
             placeholder="Exercice (ex. Squat)"
             value={s.exercise}
             onChange={(e) => updateAt(idx, { exercise: e.target.value })}
           />
           <NativeSelect
-            className="col-span-2 h-8 text-xs"
+            className="col-span-2 sm:col-span-2 h-9 sm:h-8 text-base sm:text-xs"
             value={s.region}
             onChange={(e) =>
               updateAt(idx, { region: e.target.value as StrengthSet["region"] })
@@ -67,27 +67,30 @@ export function StrengthSetsEditor({
             <option value="mobility">Mobilité</option>
           </NativeSelect>
           <Input
-            className="col-span-1 h-8 text-xs px-1.5"
+            className="col-span-1 sm:col-span-1 h-9 sm:h-8 text-base sm:text-xs px-1.5"
             type="number"
             min="1"
             title="Séries"
+            placeholder="Sér"
             value={s.sets}
             onChange={(e) => updateAt(idx, { sets: Number(e.target.value) || 1 })}
           />
           <Input
-            className="col-span-2 h-8 text-xs px-1.5"
+            className="col-span-2 sm:col-span-2 h-9 sm:h-8 text-base sm:text-xs px-1.5"
             type="number"
             min="1"
             title="Répétitions"
+            placeholder="Reps"
             value={s.reps}
             onChange={(e) => updateAt(idx, { reps: Number(e.target.value) || 1 })}
           />
           <Input
-            className="col-span-2 h-8 text-xs px-1.5"
+            className="col-span-2 sm:col-span-2 h-9 sm:h-8 text-base sm:text-xs px-1.5"
             type="number"
             min="0"
             step="2.5"
             title="Charge (kg)"
+            placeholder="kg"
             value={s.loadKg}
             onChange={(e) => updateAt(idx, { loadKg: Number(e.target.value) || 0 })}
           />
@@ -95,7 +98,7 @@ export function StrengthSetsEditor({
             type="button"
             variant="ghost"
             size="icon"
-            className="col-span-1 h-8 w-8"
+            className="col-span-1 h-9 w-9 sm:h-8 sm:w-8 justify-self-end"
             onClick={() => onChange(sets.filter((_, i) => i !== idx))}
             aria-label="Supprimer exercice"
           >

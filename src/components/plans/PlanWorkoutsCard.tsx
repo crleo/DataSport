@@ -54,7 +54,7 @@ export function PlanWorkoutsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Séances du plan (modèle unifié WorkoutStep[])</CardTitle>
+        <CardTitle>Séances du plan</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
         <form onSubmit={onAddWorkout} className="grid gap-2 sm:grid-cols-12 items-end">

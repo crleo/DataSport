@@ -67,7 +67,7 @@ export function RaceGpxCreator() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Importer un tracé GPX &amp; générer la stratégie</CardTitle>
+        <CardTitle>Nouveau plan GPX</CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={onSubmit} className="space-y-3 text-xs">
@@ -85,7 +85,7 @@ export function RaceGpxCreator() {
               <Label>Sport</Label>
               <NativeSelect value={sport} onChange={(e) => setSport(e.target.value as "run" | "bike")}>
                 <option value="run">Course / Trail</option>
-                <option value="bike">Vélo (Puissance)</option>
+                <option value="bike">Vélo</option>
               </NativeSelect>
             </div>
             <div className="space-y-1">

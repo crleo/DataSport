@@ -21,9 +21,9 @@ export function RecordsAndConflictsCard({
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <div className="flex items-center gap-2">
-            <Award className="h-4 w-4" />
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <Award className="h-4 w-4 shrink-0" />
             <CardTitle>Records personnels (PRs) &amp; Suggestions seuils</CardTitle>
           </div>
           {suggestions.length > 0 && (
@@ -78,9 +78,9 @@ export function RecordsAndConflictsCard({
       </Card>
 
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
-          <div className="flex items-center gap-2">
-            <AlertTriangle className="h-4 w-4" />
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
             <CardTitle>Interférences Endurance intense ↔ Musculation (±1j)</CardTitle>
           </div>
           <Badge variant={conflicts.length > 0 ? "warning" : "success"}>

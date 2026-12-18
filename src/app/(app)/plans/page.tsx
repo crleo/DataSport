@@ -20,12 +20,7 @@ export default async function PlansPage({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight">Plans &amp; Blocs</h1>
-          <p className="text-xs text-muted-foreground">
-            Macro-planification par blocs, projection PMC et poussée directe vers le calendrier.
-          </p>
-        </div>
+        <h1 className="text-lg font-bold tracking-tight">Plans &amp; Blocs</h1>
         <PrepaNavSwitch active="plans" />
       </div>
 

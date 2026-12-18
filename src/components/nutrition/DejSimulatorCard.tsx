@@ -148,8 +148,8 @@ export function DejSimulatorCard({ profile }: { profile: AthleteProfileRow }) {
 
   return (
     <Card>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle>Simulateur libre DEJ (vélo par Puissance uniquement)</CardTitle>
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <CardTitle>Simulateur DEJ</CardTitle>
         <div className="inline-flex rounded-lg bg-secondary p-0.5 text-xs">
           {([1, 7] as const).map((d) => (
             <button

@@ -3,8 +3,11 @@ import {
   classifyHrZone,
   classifyPaceZone,
   classifyPowerZone,
+  estimateHrThresholds,
   estimateRunThresholdsFromRace,
+  estimateVdotFromLt2Pace,
   estimateVdotFromRace,
+  predictRaceTimeSec,
   resolveThresholdsAtDate,
 } from "@/lib/physiology/zones";
 import type { AthleteProfileRow, ThresholdHistoryRow } from "@/db/schema";
@@ -119,5 +122,23 @@ describe("3-Zone Physiological Model (zones.ts)", () => {
     expect(resolveThresholdsAtDate("2026-04-01", history, mockProfile).bikeLt2Watts).toBe(280);
     expect(resolveThresholdsAtDate("2026-06-01", history, mockProfile).bikeLt2Watts).toBe(280);
     expect(resolveThresholdsAtDate("2025-11-01", history, mockProfile).bikeLt2Watts).toBe(250);
+  });
+
+  it("predicts race equivalences and inverts LT2 pace to VDOT", () => {
+    const vdot = estimateVdotFromRace(21098, 5400); // 1h30 half-marathon
+    const predHalf = predictRaceTimeSec(vdot, 21098);
+    expect(Math.abs(predHalf - 5400)).toBeLessThan(15);
+
+    const predMar = predictRaceTimeSec(vdot, 42195);
+    expect(predMar).toBeGreaterThan(10800);
+    expect(predMar).toBeLessThan(12000);
+
+    const vdotFromLt2 = estimateVdotFromLt2Pace(235);
+    expect(vdotFromLt2).toBeGreaterThan(53);
+    expect(vdotFromLt2).toBeLessThan(58);
+
+    const hr = estimateHrThresholds(40, 180);
+    expect(hr.runLt1Hr).toBeLessThan(hr.runLt2Hr);
+    expect(hr.bikeLt2Hr).toBeLessThan(hr.runLt2Hr);
   });
 });

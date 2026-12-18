@@ -16,7 +16,7 @@ function ZoneRow({ z }: { z: ZoneWindowSummary }) {
         <div className="bg-amber-500" style={{ width: `${z.z2Pct}%` }} />
         <div className="bg-rose-500" style={{ width: `${z.z3Pct}%` }} />
       </div>
-      <div className="flex justify-between text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
         <span>Z1 (&lt;LT1) : <strong>{z.z1Pct}%</strong> ({z.z1Min}m)</span>
         <span>Z2 (LT1-LT2) : <strong>{z.z2Pct}%</strong> ({z.z2Min}m)</span>
         <span>Z3 (&gt;LT2) : <strong>{z.z3Pct}%</strong> ({z.z3Min}m)</span>

@@ -13,12 +13,7 @@ export default async function CoachPage({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-lg font-bold tracking-tight">Coach IA</h1>
-        <p className="text-xs text-muted-foreground">
-          Assistant Gemini Free Tier connecté en direct à tes métriques DataSport.
-        </p>
-      </div>
+      <h1 className="text-lg font-bold tracking-tight">Coach IA</h1>
       <CoachChatClient
         conversations={data.conversations}
         initialConversationId={data.activeConversationId}

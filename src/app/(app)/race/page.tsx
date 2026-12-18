@@ -33,12 +33,7 @@ export default async function RacePage({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-lg font-bold tracking-tight">Plan de course GPX</h1>
-          <p className="text-xs text-muted-foreground">
-            Profil altimétrique, pacing par pente (Minetti / Puissance) et ravitaillement intra-course.
-          </p>
-        </div>
+        <h1 className="text-lg font-bold tracking-tight">Plan de course GPX</h1>
         <PrepaNavSwitch active="race" />
       </div>
 

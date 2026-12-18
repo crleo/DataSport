@@ -1,15 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { Calculator } from "lucide-react";
 import { saveThresholdsAction } from "@/actions/settings";
 import type { AthleteProfileRow } from "@/db/schema";
-import { estimateRunThresholdsFromRace } from "@/lib/physiology/zones";
 import { todayIso } from "@/lib/date";
 import { formatPace, formatSwimPace } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { RaceThresholdsEstimator } from "./RaceThresholdsEstimator";
 
 export function ZonesThresholdsTab({ profile }: { profile: AthleteProfileRow }) {
   const [effectiveDate, setEffectiveDate] = React.useState(todayIso());
@@ -26,20 +25,8 @@ export function ZonesThresholdsTab({ profile }: { profile: AthleteProfileRow }) 
   const [restingHr, setRestingHr] = React.useState(String(profile.restingHr));
   const [maxHr, setMaxHr] = React.useState(String(profile.maxHr));
   const [note, setNote] = React.useState("");
-  const [raceDistM, setRaceDistM] = React.useState("10000");
-  const [raceTimeMin, setRaceTimeMin] = React.useState("40");
   const [status, setStatus] = React.useState<{ ok: boolean; message: string } | null>(null);
   const [saving, setSaving] = React.useState(false);
-
-  function applyVdotEstimate() {
-    const dist = Number(raceDistM);
-    const sec = Number(raceTimeMin) * 60;
-    if (!dist || !sec) return;
-    const est = estimateRunThresholdsFromRace(dist, sec);
-    setVdot(String(est.vdot));
-    setRunLt1PaceSec(String(est.runLt1PaceSec));
-    setRunLt2PaceSec(String(est.runLt2PaceSec));
-  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -69,7 +56,7 @@ export function ZonesThresholdsTab({ profile }: { profile: AthleteProfileRow }) 
     <form onSubmit={onSubmit} className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Modèle 3 Zones : Z1 (&lt; LT1) · Z2 (LT1–LT2) · Z3 (&gt; LT2)</CardTitle>
+          <CardTitle>Seuils 3 Zones</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
@@ -87,20 +74,22 @@ export function ZonesThresholdsTab({ profile }: { profile: AthleteProfileRow }) 
             </div>
           </div>
 
-          <div className="rounded-lg bg-secondary/50 p-3 flex flex-wrap items-end gap-2">
-            <div className="space-y-1">
-              <Label>Course récente (m)</Label>
-              <Input className="w-28" type="number" value={raceDistM} onChange={(e) => setRaceDistM(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Chrono (min)</Label>
-              <Input className="w-24" type="number" step="0.1" value={raceTimeMin} onChange={(e) => setRaceTimeMin(e.target.value)} />
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={applyVdotEstimate}>
-              <Calculator className="h-3.5 w-3.5" />
-              Estimer VDOT &amp; allures
-            </Button>
-          </div>
+          <RaceThresholdsEstimator
+            restingHr={Number(restingHr) || profile.restingHr}
+            maxHr={Number(maxHr) || profile.maxHr}
+            onApplyRun={(est) => {
+              setVdot(String(est.vdot));
+              setRunLt1PaceSec(String(est.runLt1PaceSec));
+              setRunLt2PaceSec(String(est.runLt2PaceSec));
+              if (!note.trim()) setNote(est.noteHint);
+            }}
+            onApplyHr={(hr) => {
+              setRunLt1Hr(String(hr.runLt1Hr));
+              setRunLt2Hr(String(hr.runLt2Hr));
+              setBikeLt1Hr(String(hr.bikeLt1Hr));
+              setBikeLt2Hr(String(hr.bikeLt2Hr));
+            }}
+          />
 
           <div className="grid gap-3 sm:grid-cols-5">
             <div className="space-y-1">

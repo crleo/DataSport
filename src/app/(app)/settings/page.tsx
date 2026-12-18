@@ -32,12 +32,7 @@ export default async function SettingsPage({
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight">Réglages</h1>
-        <p className="text-xs text-muted-foreground">
-          Profil athlète, seuils 3 zones historisés, constantes DEJ v4.1, intégrations et sauvegardes.
-        </p>
-      </div>
+      <h1 className="text-lg font-bold tracking-tight">Réglages</h1>
 
       <Tabs defaultValue={defaultTab} className="w-full">
         <TabsList className="flex flex-wrap h-auto">

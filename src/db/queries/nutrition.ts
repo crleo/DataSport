@@ -20,20 +20,6 @@ import { computePeriWorkoutProtocol, type PeriWorkoutPlan } from "@/lib/nutritio
 import { computeRedsRadar, type RedsRadarReport } from "@/lib/nutrition/reds-radar";
 import { getOrCreateProfile } from "./settings";
 
-/** Resolves the last known weight <= date from wellness rows, falling back to profile.weightKg. */
-function resolveWeightAtDate(
-  date: string,
-  wellnessSortedAsc: DailyWellnessRow[],
-  fallbackKg: number
-): number {
-  let last = fallbackKg;
-  for (const w of wellnessSortedAsc) {
-    if (w.date > date) break;
-    if (w.weightKg != null && w.weightKg > 0) last = w.weightKg;
-  }
-  return last;
-}
-
 /** Computes DEJ for an arbitrary list of dates (used by Calendar badges & Nutrition). */
 export async function computeDejForDateRange(
   fromIso: string,
@@ -111,8 +97,16 @@ export async function computeDejForDateRange(
   const days: DailyDejResult[] = [];
   const byDate: Record<string, DailyDejResult> = {};
 
+  let weightIdx = 0;
+  let lastWeightKg = profile.weightKg;
+
   for (const date of dates) {
-    const weightKg = resolveWeightAtDate(date, allWellnessUpToEnd, profile.weightKg);
+    while (weightIdx < allWellnessUpToEnd.length && allWellnessUpToEnd[weightIdx].date <= date) {
+      const w = allWellnessUpToEnd[weightIdx].weightKg;
+      if (w != null && w > 0) lastWeightKg = w;
+      weightIdx++;
+    }
+    const weightKg = lastWeightKg;
     const wellness = wellnessByDate[date];
     const nRow = nutritionRowByDate[date];
     const dayDej = computeDailyDej({

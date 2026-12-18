@@ -54,6 +54,7 @@ export function RaceElevationChart({
                 fill="#f4f5f7"
                 fillOpacity={0.14}
                 strokeWidth={2}
+                isAnimationActive={false}
               />
             </AreaChart>
           </ResponsiveContainer>

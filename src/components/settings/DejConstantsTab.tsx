@@ -44,7 +44,7 @@ export function DejConstantsTab({ profile }: { profile: AthleteProfileRow }) {
     <form onSubmit={onSubmit} className="space-y-4">
       <Card>
         <CardHeader>
-          <CardTitle>Moteur métabolique DEJ v4.1 (« Zéro double-comptage »)</CardTitle>
+          <CardTitle>Paramètres DEJ</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1">
@@ -103,7 +103,7 @@ export function DejConstantsTab({ profile }: { profile: AthleteProfileRow }) {
             placeholder='{"tefFixedTau": 0.0848, "margariaNetKcalPerKgKm": 0.90}'
             value={dejConstantsJson}
             onChange={(e) => setDejConstantsJson(e.target.value)}
-            className="font-mono text-xs"
+            className="font-mono text-base md:text-xs"
           />
           <p className="text-[11px] text-muted-foreground">
             Laissez vide pour utiliser les constantes officielles DEJ v4.1 validées par tests unitaires.

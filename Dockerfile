@@ -26,6 +26,7 @@ RUN groupadd --system --gid 1001 nodejs && useradd --system --uid 1001 nextjs
 # Copy standalone Next.js output
 COPY --from=builder /app/.next/standalone ./
 COPY --from=builder /app/.next/static ./.next/static
+COPY --from=builder /app/public ./public
 COPY --from=builder /app/drizzle ./drizzle
 COPY --from=builder /app/scripts/migrate.mjs ./scripts/migrate.mjs
 COPY --from=builder /app/docker/entrypoint.sh ./entrypoint.sh

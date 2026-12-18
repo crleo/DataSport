@@ -196,7 +196,7 @@ export function AiMealDialog({ date }: { date: string }) {
               </ul>
             )}
 
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
                 <Label>Kcal</Label>
                 <Input

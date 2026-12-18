@@ -35,7 +35,7 @@ export function CoachSidebar({
         Nouvelle discussion
       </Button>
 
-      <div className="space-y-1 max-h-[60vh] overflow-y-auto">
+      <div className="space-y-1 max-h-40 md:max-h-[60dvh] overflow-y-auto">
         {conversations.length === 0 ? (
           <p className="text-[11px] text-muted-foreground px-2 py-3">
             Aucune discussion enregistrée.
@@ -59,7 +59,7 @@ export function CoachSidebar({
               <button
                 type="button"
                 onClick={(e) => void onDelete(e, c.id)}
-                className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-destructive cursor-pointer"
+                className="opacity-70 md:opacity-0 md:group-hover:opacity-100 p-1 hover:text-destructive cursor-pointer shrink-0"
                 aria-label="Supprimer"
               >
                 <Trash2 className="h-3 w-3" />

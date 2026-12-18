@@ -144,3 +144,45 @@ export function estimateRunThresholdsFromRace(
   const runLt1PaceSec = paceSecKmForVdotFraction(vdot, 0.74);
   return { vdot, runLt1PaceSec, runLt2PaceSec };
 }
+
+/** Inverse of LT2 (~88% VO2max) pace to VDOT when importing thresholds without a race time. */
+export function estimateVdotFromLt2Pace(lt2PaceSecKm: number): number {
+  if (!Number.isFinite(lt2PaceSecKm) || lt2PaceSecKm <= 120 || lt2PaceSecKm >= 600) {
+    return 50;
+  }
+  const vMPerMin = 1000 / (lt2PaceSecKm / 60);
+  const vo2 = -4.6 + 0.182258 * vMPerMin + 0.000104 * vMPerMin * vMPerMin;
+  return roundTo(vo2 / 0.88, 1);
+}
+
+/** Predicts equivalent race time (seconds) for a distance (m) from a given VDOT. */
+export function predictRaceTimeSec(vdot: number, distanceM: number): number {
+  if (vdot <= 15 || distanceM <= 0) return 0;
+  let lo = Math.max(60, (distanceM / 1000) * 140);
+  let hi = Math.max(lo + 60, (distanceM / 1000) * 600);
+  for (let i = 0; i < 28; i++) {
+    const mid = (lo + hi) / 2;
+    const est = estimateVdotFromRace(distanceM, mid);
+    if (est > vdot) lo = mid;
+    else hi = mid;
+  }
+  return Math.round((lo + hi) / 2);
+}
+
+/** Estimates 3-zone HR thresholds (Karvonen HRR) from resting & max HR. */
+export function estimateHrThresholds(restingHr: number, maxHr: number): {
+  runLt1Hr: number;
+  runLt2Hr: number;
+  bikeLt1Hr: number;
+  bikeLt2Hr: number;
+} {
+  const hrr = Math.max(40, maxHr - restingHr);
+  const runLt1Hr = Math.round(restingHr + hrr * 0.72);
+  const runLt2Hr = Math.round(restingHr + hrr * 0.86);
+  return {
+    runLt1Hr,
+    runLt2Hr,
+    bikeLt1Hr: Math.max(restingHr + 30, runLt1Hr - 6),
+    bikeLt2Hr: Math.max(restingHr + 45, runLt2Hr - 6),
+  };
+}

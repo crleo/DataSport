@@ -15,8 +15,8 @@ export function PeriWorkoutCard({ plan }: { plan: PeriWorkoutPlan }) {
         onClick={() => setOpen((v) => !v)}
         className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer"
       >
-        <div className="flex items-center gap-2 text-xs sm:text-sm">
-          <Droplets className="h-4 w-4 text-sky-500" />
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm min-w-0 pr-2">
+          <Droplets className="h-4 w-4 text-sky-500 shrink-0" />
           <span className="font-semibold">Protocole péri-entraînement</span>
           {plan.hasTraining ? (
             <span className="text-xs text-muted-foreground">
@@ -32,7 +32,7 @@ export function PeriWorkoutCard({ plan }: { plan: PeriWorkoutPlan }) {
       {open && (
         <CardContent className="pt-0 border-t border-border space-y-2.5 text-xs">
           {plan.hasTraining && (
-            <div className="grid grid-cols-3 gap-2 pt-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-3">
               <div className="rounded-lg bg-secondary/50 p-2.5">
                 <p className="text-muted-foreground">Pré (1h30–2h avant)</p>
                 <p className="font-semibold text-sm">{plan.preCarbsG} g glucides</p>

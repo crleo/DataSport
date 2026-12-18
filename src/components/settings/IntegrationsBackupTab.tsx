@@ -10,6 +10,7 @@ import { Input, Label } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
 import { StravaWebhookCard } from "./StravaWebhookCard";
 import { IosShortcutCard } from "./IosShortcutCard";
+import { V1MigrationCard } from "./V1MigrationCard";
 
 interface IntegrationsStatus {
   stravaConfigured: boolean;
@@ -65,10 +66,10 @@ export function IntegrationsBackupTab({
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="flex-row items-center justify-between space-y-0">
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4" />
-            <CardTitle>Gemini API — Google AI Studio (Free Tier)</CardTitle>
+            <CardTitle>Gemini API</CardTitle>
           </div>
           <Badge variant={status.geminiConfigured ? "success" : "warning"}>
             {status.geminiKeySource === "settings"
@@ -169,9 +170,11 @@ export function IntegrationsBackupTab({
         </CardContent>
       </Card>
 
+      <V1MigrationCard />
+
       <Card>
         <CardHeader>
-          <CardTitle>Sauvegarde à chaud (sans secrets)</CardTitle>
+          <CardTitle>Sauvegarde</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
           <Button asChild variant="outline" size="sm">

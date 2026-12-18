@@ -50,9 +50,9 @@ export function PlanPmcPreviewChart({
                 }}
               />
               <ReferenceLine x={today.slice(5)} stroke="#71717a" strokeDasharray="4 4" />
-              <Area type="monotone" dataKey="TSB" fill="#a1a1aa" fillOpacity={0.14} stroke="#a1a1aa" />
-              <Line type="monotone" dataKey="CTL" stroke="#f4f5f7" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="ATL" stroke="#71717a" strokeWidth={1.5} dot={false} />
+              <Area type="monotone" dataKey="TSB" fill="#a1a1aa" fillOpacity={0.14} stroke="#a1a1aa" isAnimationActive={false} />
+              <Line type="monotone" dataKey="CTL" stroke="#f4f5f7" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Line type="monotone" dataKey="ATL" stroke="#71717a" strokeWidth={1.5} dot={false} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>

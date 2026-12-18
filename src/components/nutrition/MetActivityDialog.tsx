@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -54,29 +53,26 @@ export function MetActivityDialog({ date }: { date: string }) {
       </DialogTrigger>
       <DialogContent className="max-w-xl">
         <DialogHeader>
-          <DialogTitle>Activités MET hors-calendrier (hors vélo)</DialogTitle>
-          <DialogDescription>
-            Valorisées en dépense NETTE (MB déduit). Les séances de vélo sont comptabilisées uniquement par Puissance (W) depuis le calendrier.
-          </DialogDescription>
+          <DialogTitle>Activités MET hors-calendrier</DialogTitle>
         </DialogHeader>
 
         <div className="grid gap-2 sm:grid-cols-12 mb-3">
           <div className="sm:col-span-5 relative">
             <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-muted-foreground" />
             <Input
-              className="pl-8 text-xs"
-              placeholder="Rechercher (ex. randonnée, vélo...)"
+              className="pl-8 text-base sm:text-xs"
+              placeholder="Rechercher (ex. randonnée, marche...)"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
           <div className="sm:col-span-4">
             <NativeSelect
-              className="text-xs"
+              className="text-base sm:text-xs"
               value={category}
               onChange={(e) => setCategory(e.target.value)}
             >
-              <option value="">Toutes catégories (17)</option>
+              <option value="">Toutes catégories</option>
               {MET_CATEGORIES.map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
@@ -88,7 +84,7 @@ export function MetActivityDialog({ date }: { date: string }) {
               type="number"
               min="1"
               max="600"
-              className="text-xs"
+              className="text-base sm:text-xs"
               value={durationMin}
               onChange={(e) => setDurationMin(e.target.value)}
             />

@@ -91,9 +91,9 @@ export function PmcChart({
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <ReferenceLine x={today.slice(5)} stroke="#94a3b8" strokeDasharray="4 4" />
               <ReferenceLine y={0} stroke="#64748b" strokeOpacity={0.4} />
-              <Area type="monotone" dataKey="TSB" fill="#f59e0b" fillOpacity={0.14} stroke="#f59e0b" strokeWidth={1.5} />
-              <Line type="monotone" dataKey="CTL" stroke="#0ea5e9" strokeWidth={2} dot={false} />
-              <Line type="monotone" dataKey="ATL" stroke="#f43f5e" strokeWidth={1.75} dot={false} />
+              <Area type="monotone" dataKey="TSB" fill="#f59e0b" fillOpacity={0.14} stroke="#f59e0b" strokeWidth={1.5} isAnimationActive={false} />
+              <Line type="monotone" dataKey="CTL" stroke="#0ea5e9" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Line type="monotone" dataKey="ATL" stroke="#f43f5e" strokeWidth={1.75} dot={false} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>

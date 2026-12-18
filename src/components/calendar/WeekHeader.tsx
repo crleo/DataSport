@@ -39,26 +39,26 @@ export function WeekHeader({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Button asChild variant="outline" size="icon">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <Button asChild variant="outline" size="icon" className="h-8 w-8 shrink-0">
             <Link href={`/?week=${addDays(mondayIso, -7)}`} aria-label="Semaine précédente">
               <ChevronLeft className="h-4 w-4" />
             </Link>
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="shrink-0">
             <Link href="/">Aujourd&apos;hui</Link>
           </Button>
-          <Button asChild variant="outline" size="icon">
+          <Button asChild variant="outline" size="icon" className="h-8 w-8 shrink-0">
             <Link href={`/?week=${addDays(mondayIso, 7)}`} aria-label="Semaine suivante">
               <ChevronRight className="h-4 w-4" />
             </Link>
           </Button>
-          <h1 className="ml-1 text-base sm:text-lg font-bold tracking-tight">
+          <h1 className="w-full sm:w-auto sm:ml-1 text-sm sm:text-lg font-bold tracking-tight">
             {formatFrDateLabel(mondayIso)} — {formatFrDateLabel(sundayIso)}
           </h1>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button variant="outline" size="sm" onClick={onDuplicate} disabled={duplicating}>
             <Copy className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Dupliquer → S+1</span>
@@ -70,7 +70,7 @@ export function WeekHeader({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span>
           Volume : <strong className="text-foreground">{formatDuration(totalDurationSec)}</strong>
         </span>
