@@ -7,8 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { RingGauge } from "@/components/ui/ring-gauge";
 import { AnimatedValueText, SPRING_SOFT } from "@/components/ui/motion-primitives";
 
-// Glucides (ambre), Protéines (bleu électrique), Lipides (corail)
-const MACRO_COLORS = ["#f59e0b", "#38bdf8", "#f43f5e"];
+// Glucides (jaune mat), Protéines (mauve clair), Lipides (corail poudré)
+const MACRO_COLORS = ["#e3ca83", "#c4b5fd", "#df7a88"];
 
 export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
   const remaining = Math.round(dej.targetKcal - dej.intake.totalKcal);
@@ -73,7 +73,7 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
               </p>
               <AnimatedValueText
                 text={`${Math.round(dej.dejKcal)}`}
-                className="block text-xl font-extrabold tabular-nums mt-0.5 text-sky-500 dark:text-sky-300"
+                className="block text-xl font-extrabold tabular-nums mt-0.5 text-[#6d5ca6] dark:text-[#c4b5fd]"
               />
               <p className="text-[11px] text-muted-foreground tabular-nums">
                 Sport +{Math.round(dej.sportNetKcal + dej.metActivitiesNetKcal)} · {dej.netSteps} pas
@@ -101,9 +101,9 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
                 text={remaining >= 0 ? `${remaining}` : `+${Math.abs(remaining)}`}
                 className={`block text-xl font-extrabold tabular-nums mt-0.5 ${
                   Math.abs(remaining) <= 200
-                    ? "text-emerald-500 dark:text-emerald-400"
+                    ? "text-[#2e7d5f] dark:text-[#86ccb0]"
                     : remaining < -300
-                      ? "text-amber-500 dark:text-amber-400"
+                      ? "text-[#8a6d1f] dark:text-[#e3ca83]"
                       : "text-foreground"
                 }`}
               />

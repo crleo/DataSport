@@ -41,21 +41,21 @@ export function PmcChart({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <div className="rounded-lg bg-secondary/50 p-2.5">
             <p className="text-muted-foreground">CTL (42j)</p>
-            <p className="text-lg font-bold text-sky-600 dark:text-sky-400">{current.ctl}</p>
+            <p className="text-lg font-bold text-[#6d5ca6] dark:text-[#c4b5fd]">{current.ctl}</p>
           </div>
           <div className="rounded-lg bg-secondary/50 p-2.5">
             <p className="text-muted-foreground">ATL (7j)</p>
-            <p className="text-lg font-bold text-rose-600 dark:text-rose-400">{current.atl}</p>
+            <p className="text-lg font-bold text-[#a84252] dark:text-[#e895a1]">{current.atl}</p>
           </div>
           <div className="rounded-lg bg-secondary/50 p-2.5">
             <p className="text-muted-foreground">TSB (Fraîcheur)</p>
             <p
               className={`text-lg font-bold ${
                 current.tsb < -25
-                  ? "text-rose-500"
+                  ? "text-[#df7a88]"
                   : current.tsb >= 0
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : "text-amber-500"
+                    ? "text-[#2e7d5f] dark:text-[#86ccb0]"
+                    : "text-[#8a6d1f] dark:text-[#e3ca83]"
               }`}
             >
               {current.tsb >= 0 ? `+${current.tsb}` : current.tsb}
@@ -91,9 +91,9 @@ export function PmcChart({
               <Legend wrapperStyle={{ fontSize: 11 }} />
               <ReferenceLine x={today.slice(5)} stroke="#94a3b8" strokeDasharray="4 4" />
               <ReferenceLine y={0} stroke="#64748b" strokeOpacity={0.4} />
-              <Area type="monotone" dataKey="TSB" fill="#f59e0b" fillOpacity={0.14} stroke="#f59e0b" strokeWidth={1.5} isAnimationActive={false} />
-              <Line type="monotone" dataKey="CTL" stroke="#0ea5e9" strokeWidth={2} dot={false} isAnimationActive={false} />
-              <Line type="monotone" dataKey="ATL" stroke="#f43f5e" strokeWidth={1.75} dot={false} isAnimationActive={false} />
+              <Area type="monotone" dataKey="TSB" fill="#e3ca83" fillOpacity={0.14} stroke="#e3ca83" strokeWidth={1.5} isAnimationActive={false} />
+              <Line type="monotone" dataKey="CTL" stroke="#c4b5fd" strokeWidth={2} dot={false} isAnimationActive={false} />
+              <Line type="monotone" dataKey="ATL" stroke="#df7a88" strokeWidth={1.75} dot={false} isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>
         </div>

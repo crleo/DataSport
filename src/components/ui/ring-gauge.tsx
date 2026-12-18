@@ -7,38 +7,34 @@ import { AnimatedValueText } from "./motion-primitives";
 
 const RING_PALETTE = {
   good: {
-    start: "#34d399",
-    end: "#10b981",
-    tip: "#6ee7b7",
-    glow: "drop-shadow(0 0 8px rgba(16,185,129,0.5))",
-    textTint: "text-emerald-600 dark:text-emerald-300",
+    start: "#86ccb0",
+    end: "#5fa78b",
+    tip: "#a7dec8",
+    textTint: "text-[#2e7d5f] dark:text-[#86ccb0]",
   },
   warn: {
-    start: "#fde047",
-    end: "#f59e0b",
-    tip: "#fef08a",
-    glow: "drop-shadow(0 0 8px rgba(245,158,11,0.5))",
-    textTint: "text-amber-600 dark:text-amber-300",
+    start: "#ebd698",
+    end: "#cfb261",
+    tip: "#f2e3b6",
+    textTint: "text-[#8a6d1f] dark:text-[#e3ca83]",
   },
   alert: {
-    start: "#fb7185",
-    end: "#e11d48",
-    tip: "#fda4af",
-    glow: "drop-shadow(0 0 8px rgba(244,63,94,0.55))",
-    textTint: "text-rose-600 dark:text-rose-300",
+    start: "#e895a1",
+    end: "#cc6876",
+    tip: "#f1b2bb",
+    textTint: "text-[#a84252] dark:text-[#e895a1]",
   },
   neutral: {
-    start: "#38bdf8",
-    end: "#0284c7",
-    tip: "#7dd3fc",
-    glow: "drop-shadow(0 0 8px rgba(56,189,248,0.48))",
+    start: "#c4b5fd",
+    end: "#e3ca83",
+    tip: "#e3ca83",
     textTint: "text-foreground",
   },
 } as const;
 
 /**
- * Whoop v2 × Campus Coach circular telemetry ring:
- * multi-stop SVG gradient, spring arc animation, glowing tip dot, and animated counter.
+ * Matte editorial circular telemetry ring:
+ * soft multi-stop gradient (mauve → matte sand), spring arc fill, zero neon glow.
  */
 export function RingGauge({
   value,
@@ -69,7 +65,6 @@ export function RingGauge({
   const targetOffset = circ * (1 - pct);
   const pal = RING_PALETTE[tone];
 
-  // Tip dot coordinates along the arc (starting from -90deg top)
   const angle = -Math.PI / 2 + pct * 2 * Math.PI;
   const tipX = center + r * Math.cos(angle);
   const tipY = center + r * Math.sin(angle);
@@ -92,7 +87,6 @@ export function RingGauge({
             </linearGradient>
           </defs>
 
-          {/* Subtle track ring */}
           <circle
             cx={center}
             cy={center}
@@ -102,7 +96,6 @@ export function RingGauge({
             className="stroke-secondary"
           />
 
-          {/* Spring-animated progress arc */}
           <motion.circle
             cx={center}
             cy={center}
@@ -116,15 +109,13 @@ export function RingGauge({
             initial={{ strokeDashoffset: circ }}
             animate={{ strokeDashoffset: targetOffset }}
             transition={{ type: "spring", stiffness: 75, damping: 17, mass: 0.9 }}
-            style={{ filter: pct > 0 ? pal.glow : undefined }}
           />
 
-          {/* Luminous arc end-cap dot */}
           {pct >= 0.04 && (
             <motion.circle
               cx={tipX}
               cy={tipY}
-              r={strokeWidth * 0.34}
+              r={strokeWidth * 0.32}
               fill={pal.tip}
               initial={{ opacity: 0, scale: 0 }}
               animate={{ opacity: 1, scale: 1 }}

@@ -21,9 +21,9 @@ export function GoalCountdownBanner({
     daysLeft > 0 ? `J-${daysLeft}` : daysLeft === 0 ? "JOUR J" : `J+${Math.abs(daysLeft)}`;
 
   return (
-    <div className="ds-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-sky-500/30 bg-gradient-to-r from-sky-500/14 via-card to-cyan-500/8 px-4 py-3 text-sm">
+    <div className="ds-surface flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#c4b5fd]/25 bg-gradient-to-r from-[#c4b5fd]/10 via-card to-[#e3ca83]/8 px-4 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2 min-w-0">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-500/18 text-sky-400 shrink-0">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#c4b5fd]/15 text-[#6d5ca6] dark:text-[#c4b5fd] shrink-0">
           <Flag className="h-3.5 w-3.5" />
         </div>
         <span className="font-bold tracking-tight">{goalName}</span>
@@ -36,8 +36,8 @@ export function GoalCountdownBanner({
         <span
           className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-extrabold tabular-nums tracking-wide ${
             daysLeft <= 14 && daysLeft >= 0
-              ? "bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 shadow-[0_0_12px_rgba(245,158,11,0.35)]"
-              : "bg-gradient-to-r from-sky-400 to-cyan-500 text-zinc-950 shadow-[0_0_12px_rgba(56,189,248,0.35)]"
+              ? "bg-[#e3ca83] text-[#14121b]"
+              : "bg-gradient-to-r from-[#c4b5fd] to-[#e3ca83] text-[#14121b]"
           }`}
         >
           {label}

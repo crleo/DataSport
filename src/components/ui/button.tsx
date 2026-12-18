@@ -9,10 +9,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-gradient-to-b from-sky-400 to-sky-600 text-white shadow-[0_2px_12px_rgba(14,165,233,0.28)] hover:brightness-110",
+          "bg-[#d4b86a] text-[#17151f] hover:bg-[#dfc57a] dark:bg-[#e3ca83] dark:text-[#14121b] dark:hover:bg-[#ebd698]",
         destructive:
-          "bg-gradient-to-b from-rose-500 to-rose-600 text-white shadow-[0_2px_10px_rgba(244,63,94,0.25)] hover:brightness-110",
-        outline: "border border-border bg-card/80 hover:bg-secondary hover:border-foreground/20",
+          "bg-[#c45d6c] text-white hover:bg-[#d16a79] dark:bg-[#d46f7e] dark:hover:bg-[#df7e8c]",
+        outline: "border border-border bg-card hover:bg-secondary hover:border-foreground/20",
         secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
         ghost: "hover:bg-secondary/80 hover:text-foreground",
       },

@@ -24,9 +24,9 @@ function ScalePills({
   const activeTone = (n: number) => {
     const good = invertColor ? n <= 2 : n >= 4;
     const bad = invertColor ? n >= 4 : n <= 2;
-    if (good) return "bg-emerald-500 text-white border-emerald-500";
-    if (bad) return "bg-rose-500 text-white border-rose-500";
-    return "bg-amber-400 text-zinc-950 border-amber-400";
+    if (good) return "bg-[#6fb89c] text-[#14121b] border-[#6fb89c]";
+    if (bad) return "bg-[#df7a88] text-white border-[#df7a88]";
+    return "bg-[#e3ca83] text-[#14121b] border-[#e3ca83]";
   };
 
   return (
@@ -122,7 +122,7 @@ export function WellnessCard({
         className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer"
       >
         <div className="flex flex-wrap items-center gap-2 text-sm min-w-0 pr-2">
-          <HeartPulse className="h-4 w-4 text-emerald-500 shrink-0" />
+          <HeartPulse className="h-4 w-4 text-[#c4b5fd] shrink-0" />
           <span className="font-semibold">Check-in ({date})</span>
           {initial ? (
             <span className="text-xs text-muted-foreground tabular-nums">

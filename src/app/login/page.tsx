@@ -48,20 +48,20 @@ function LoginForm() {
       transition={{ type: "spring", stiffness: 260, damping: 24 }}
       className="w-full max-w-sm"
     >
-      <Card className="border-sky-500/25 shadow-[0_16px_60px_-15px_rgba(14,165,233,0.22)]">
+      <Card className="border-[#c4b5fd]/25">
         <CardHeader className="text-center space-y-3 pb-4">
           <motion.div
-            initial={{ scale: 0.85, opacity: 0 }}
+            initial={{ scale: 0.9, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             transition={{ delay: 0.08, type: "spring", stiffness: 320, damping: 20 }}
-            className="mx-auto rounded-2xl p-1 ring-1 ring-sky-500/30 shadow-[0_0_24px_rgba(56,189,248,0.25)]"
+            className="mx-auto rounded-2xl p-1 ring-1 ring-[#c4b5fd]/25"
           >
             <DataSportLogo size={52} />
           </motion.div>
           <CardTitle className="text-lg uppercase tracking-[0.22em] font-extrabold">
             DataSport
           </CardTitle>
-          <p className="text-xs font-medium text-sky-500/90 dark:text-sky-300/80 tracking-wide">
+          <p className="text-xs font-medium text-[#6d5ca6] dark:text-[#e3ca83]/90 tracking-wide">
             Endurance · Data · Performance
           </p>
         </CardHeader>
@@ -99,11 +99,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="relative min-h-dvh flex items-center justify-center p-4 bg-background overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-32 left-1/2 h-96 w-96 -translate-x-1/2 rounded-full bg-sky-500/15 blur-3xl"
-      />
+    <div className="min-h-dvh flex items-center justify-center p-4 bg-background">
       <React.Suspense fallback={null}>
         <LoginForm />
       </React.Suspense>

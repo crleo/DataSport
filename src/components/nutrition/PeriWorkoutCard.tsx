@@ -16,7 +16,7 @@ export function PeriWorkoutCard({ plan }: { plan: PeriWorkoutPlan }) {
         className="w-full flex items-center justify-between px-4 py-3 text-left cursor-pointer"
       >
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs sm:text-sm min-w-0 pr-2">
-          <Droplets className="h-4 w-4 text-sky-500 shrink-0" />
+          <Droplets className="h-4 w-4 text-[#c4b5fd] shrink-0" />
           <span className="font-semibold">Protocole péri-entraînement</span>
           {plan.hasTraining ? (
             <span className="text-xs text-muted-foreground">

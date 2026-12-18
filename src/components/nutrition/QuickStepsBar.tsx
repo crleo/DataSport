@@ -39,7 +39,7 @@ export function QuickStepsBar({
     <Card>
       <CardContent className="p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="h-8 w-8 rounded-lg bg-sky-500/12 text-sky-500 flex items-center justify-center shrink-0">
+          <div className="h-8 w-8 rounded-lg bg-[#c4b5fd]/15 text-[#6d5ca6] dark:text-[#c4b5fd] flex items-center justify-center shrink-0">
             <Footprints className="h-4 w-4" />
           </div>
           <div className="min-w-0">

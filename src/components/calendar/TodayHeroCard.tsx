@@ -15,12 +15,12 @@ import { SPORT_ACCENT } from "./sport-styles";
 import { WorkoutStructureBars } from "./WorkoutStructureBars";
 
 const HERO_GRADIENT: Record<SportType, string> = {
-  run: "border-sky-500/35 from-sky-500/14 via-card to-cyan-500/8",
-  bike: "border-emerald-500/35 from-emerald-500/14 via-card to-teal-500/8",
-  swim: "border-cyan-500/35 from-cyan-500/14 via-card to-sky-500/8",
-  strength: "border-amber-500/35 from-amber-500/14 via-card to-orange-500/8",
-  mobility: "border-violet-500/35 from-violet-500/14 via-card to-fuchsia-500/8",
-  other: "border-sky-500/30 from-sky-500/10 via-card to-emerald-500/6",
+  run: "border-[#c4b5fd]/30 from-[#c4b5fd]/10 via-card to-[#e3ca83]/7",
+  bike: "border-[#6fb89c]/30 from-[#6fb89c]/10 via-card to-[#e3ca83]/6",
+  swim: "border-[#8fa8bc]/30 from-[#8fa8bc]/10 via-card to-[#c4b5fd]/6",
+  strength: "border-[#e3ca83]/30 from-[#e3ca83]/10 via-card to-[#c4b5fd]/6",
+  mobility: "border-[#cda1da]/30 from-[#cda1da]/10 via-card to-[#e3ca83]/6",
+  other: "border-[#c4b5fd]/25 from-[#c4b5fd]/8 via-card to-[#e3ca83]/6",
 };
 
 /**
@@ -58,7 +58,7 @@ export function TodayHeroCard({
     >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/18 border border-sky-400/30 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-300">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#e3ca83]/18 border border-[#e3ca83]/35 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8a6d1f] dark:text-[#e3ca83]">
             <Sparkles className="h-3 w-3" />
             Aujourd&apos;hui
           </span>

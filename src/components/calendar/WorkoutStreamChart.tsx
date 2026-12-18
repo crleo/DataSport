@@ -87,7 +87,7 @@ export function WorkoutStreamChart({ workoutId }: { workoutId: string }) {
               type="monotone"
               dataKey="hr"
               name="FC (bpm)"
-              stroke="#ef4444"
+              stroke="#df7a88"
               dot={false}
               strokeWidth={1.5}
               isAnimationActive={false}
@@ -98,7 +98,7 @@ export function WorkoutStreamChart({ workoutId }: { workoutId: string }) {
               type="monotone"
               dataKey="power"
               name="Puissance (W)"
-              stroke="#10b981"
+              stroke="#6fb89c"
               dot={false}
               strokeWidth={1.5}
               isAnimationActive={false}
@@ -109,7 +109,7 @@ export function WorkoutStreamChart({ workoutId }: { workoutId: string }) {
               type="monotone"
               dataKey="elev"
               name="Altitude (m)"
-              stroke="#0ea5e9"
+              stroke="#c4b5fd"
               dot={false}
               strokeWidth={1.5}
               isAnimationActive={false}

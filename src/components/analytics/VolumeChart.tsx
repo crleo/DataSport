@@ -82,17 +82,17 @@ export function VolumeChart({ buckets }: { buckets: WeeklyVolumeBucket[] }) {
               {metric === "hours" ? (
                 <>
                   <Legend wrapperStyle={{ fontSize: 11 }} />
-                  <Bar dataKey="Course" stackId="a" fill="#0ea5e9" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Vélo" stackId="a" fill="#10b981" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Natation" stackId="a" fill="#06b6d4" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Muscu" stackId="a" fill="#f59e0b" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Autre" stackId="a" fill="#8b5cf6" radius={[4, 4, 0, 0]} isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Course" stackId="a" fill="#c4b5fd" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Vélo" stackId="a" fill="#6fb89c" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Natation" stackId="a" fill="#8fa8bc" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Muscu" stackId="a" fill="#e3ca83" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Autre" stackId="a" fill="#cda1da" radius={[4, 4, 0, 0]} isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
                 </>
               ) : (
                 <Bar
                   dataKey={metric}
                   name={metric === "km" ? "Kilomètres" : metric === "elev" ? "D+ (m)" : "TSS"}
-                  fill="#0ea5e9"
+                  fill="#c4b5fd"
                   radius={[4, 4, 0, 0]}
                   isAnimationActive={false}
                   onClick={(d) => handleBarClick(d.payload)}

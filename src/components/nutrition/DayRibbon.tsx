@@ -38,9 +38,9 @@ export function DayRibbon({
               className={cn(
                 "relative flex flex-col items-center justify-center rounded-xl border py-2 px-0.5 min-w-0 text-xs transition-colors active:scale-95",
                 selected
-                  ? "border-sky-400/60 text-white font-bold"
+                  ? "border-[#c4b5fd]/50 text-[#14121b] font-bold"
                   : isToday
-                    ? "border-sky-500/40 bg-sky-500/10 text-foreground"
+                    ? "border-[#e3ca83]/45 bg-[#e3ca83]/10 text-foreground"
                     : "border-border bg-card text-muted-foreground hover:text-foreground hover:bg-secondary/70"
               )}
             >
@@ -48,7 +48,7 @@ export function DayRibbon({
                 <motion.span
                   layoutId="nutrition-day-pill"
                   transition={SPRING_SNAPPY}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-b from-sky-400 to-sky-600 shadow-[0_2px_12px_rgba(14,165,233,0.35)]"
+                  className="absolute inset-0 rounded-xl bg-gradient-to-br from-[#c4b5fd] to-[#e3ca83]"
                 />
               )}
               <span className="relative z-10 text-[9px] sm:text-[10px] uppercase opacity-85 truncate max-w-full">

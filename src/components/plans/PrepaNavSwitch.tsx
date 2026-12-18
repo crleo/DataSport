@@ -25,7 +25,7 @@ export function PrepaNavSwitch({ active }: { active: "plans" | "race" }) {
             className={cn(
               "relative inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition-colors",
               isActive
-                ? "text-sky-600 dark:text-sky-300"
+                ? "text-[#6d5ca6] dark:text-[#c4b5fd]"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >

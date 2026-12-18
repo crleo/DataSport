@@ -97,7 +97,7 @@ export function AppShell({
                   className={cn(
                     "relative flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold tracking-wide transition-colors",
                     active
-                      ? "text-sky-600 dark:text-sky-300"
+                      ? "text-[#6d5ca6] dark:text-[#c4b5fd]"
                       : "text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -105,7 +105,7 @@ export function AppShell({
                     <motion.span
                       layoutId="desktop-nav-active"
                       transition={SPRING_SNAPPY}
-                      className="absolute inset-0 rounded-xl border border-sky-500/25 bg-sky-500/12"
+                      className="absolute inset-0 rounded-xl border border-[#c4b5fd]/30 bg-[#c4b5fd]/14"
                     />
                   )}
                   <Icon className="relative z-10 h-4 w-4 shrink-0" />
@@ -160,7 +160,7 @@ export function AppShell({
                 className={cn(
                   "inline-flex h-9 w-9 items-center justify-center rounded-xl transition-colors",
                   isRouteActive(pendingHref ?? pathname, "/settings")
-                    ? "text-sky-400 bg-sky-500/15"
+                    ? "text-[#6d5ca6] dark:text-[#c4b5fd] bg-[#c4b5fd]/16"
                     : "text-muted-foreground hover:bg-secondary"
                 )}
                 aria-label="Réglages"
@@ -200,7 +200,7 @@ export function AppShell({
                   }}
                   className={cn(
                     "relative flex flex-col items-center justify-center gap-1 h-[50px] w-full min-w-0 rounded-xl px-1 text-[11px] font-semibold leading-none transition-colors active:scale-95",
-                    active ? "text-sky-500 dark:text-sky-300" : "text-muted-foreground"
+                    active ? "text-[#6d5ca6] dark:text-[#c4b5fd]" : "text-muted-foreground"
                   )}
                 >
                   {active && (
@@ -208,12 +208,12 @@ export function AppShell({
                       <motion.span
                         layoutId="mobile-nav-pill"
                         transition={SPRING_SNAPPY}
-                        className="absolute inset-0 rounded-xl bg-sky-500/12 border border-sky-500/20"
+                        className="absolute inset-0 rounded-xl bg-[#c4b5fd]/14 border border-[#c4b5fd]/25"
                       />
                       <motion.span
                         layoutId="mobile-nav-bar"
                         transition={SPRING_SNAPPY}
-                        className="absolute -top-[7px] h-[3px] w-7 rounded-full bg-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.8)]"
+                        className="absolute -top-[7px] h-[3px] w-7 rounded-full bg-[#d4b86a] dark:bg-[#e3ca83]"
                       />
                     </>
                   )}

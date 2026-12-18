@@ -12,9 +12,9 @@ function ZoneRow({ z }: { z: ZoneWindowSummary }) {
         </Badge>
       </div>
       <div className="flex h-3 w-full overflow-hidden rounded-full bg-secondary">
-        <div className="bg-emerald-500" style={{ width: `${z.z1Pct}%` }} />
-        <div className="bg-amber-500" style={{ width: `${z.z2Pct}%` }} />
-        <div className="bg-rose-500" style={{ width: `${z.z3Pct}%` }} />
+        <div className="bg-[#6fb89c]" style={{ width: `${z.z1Pct}%` }} />
+        <div className="bg-[#e3ca83]" style={{ width: `${z.z2Pct}%` }} />
+        <div className="bg-[#df7a88]" style={{ width: `${z.z3Pct}%` }} />
       </div>
       <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
         <span>Z1 (&lt;LT1) : <strong>{z.z1Pct}%</strong> ({z.z1Min}m)</span>

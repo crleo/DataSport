@@ -128,17 +128,17 @@ export function WorkoutDetailSheet({
             </div>
             <div className="flex h-3 w-full overflow-hidden rounded-full bg-secondary">
               <div
-                className="bg-emerald-500"
+                className="bg-[#6fb89c]"
                 style={{ width: `${(analytics.zoneSec.z1 / totalZoneSec) * 100}%` }}
                 title={`Z1: ${formatDuration(analytics.zoneSec.z1)}`}
               />
               <div
-                className="bg-amber-500"
+                className="bg-[#e3ca83]"
                 style={{ width: `${(analytics.zoneSec.z2 / totalZoneSec) * 100}%` }}
                 title={`Z2: ${formatDuration(analytics.zoneSec.z2)}`}
               />
               <div
-                className="bg-rose-500"
+                className="bg-[#df7a88]"
                 style={{ width: `${(analytics.zoneSec.z3 / totalZoneSec) * 100}%` }}
                 title={`Z3: ${formatDuration(analytics.zoneSec.z3)}`}
               />

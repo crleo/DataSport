@@ -45,7 +45,7 @@ export function MobileWeekRibbon({
                 onClick={() => onChangeMode(val)}
                 className={cn(
                   "relative px-3 py-1 rounded-lg font-semibold cursor-pointer transition-colors",
-                  active ? "text-sky-600 dark:text-sky-300" : "text-muted-foreground"
+                  active ? "text-[#6d5ca6] dark:text-[#c4b5fd]" : "text-muted-foreground"
                 )}
               >
                 {active && (
@@ -80,9 +80,9 @@ export function MobileWeekRibbon({
               className={cn(
                 "relative flex flex-col items-center justify-center rounded-xl border py-1.5 px-0.5 min-w-0 cursor-pointer transition-colors",
                 selected
-                  ? "border-sky-500/40 text-foreground font-bold"
+                  ? "border-[#c4b5fd]/45 text-foreground font-bold"
                   : isToday
-                    ? "border-sky-500/35 bg-card text-foreground"
+                    ? "border-[#e3ca83]/45 bg-card text-foreground"
                     : "border-border bg-card text-muted-foreground"
               )}
             >
@@ -90,7 +90,7 @@ export function MobileWeekRibbon({
                 <motion.span
                   layoutId="mobile-week-day-pill"
                   transition={SPRING_SNAPPY}
-                  className="absolute inset-0 rounded-xl bg-sky-500/18 border border-sky-400/50 shadow-[0_0_12px_rgba(14,165,233,0.2)]"
+                  className="absolute inset-0 rounded-xl bg-[#c4b5fd]/18 border border-[#c4b5fd]/40"
                 />
               )}
               <span className="relative z-10 text-[9px] uppercase leading-none">

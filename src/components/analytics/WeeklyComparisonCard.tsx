@@ -15,7 +15,7 @@ function deltaBadge(cur: number, prev: number) {
   }
   if (prev <= 0) {
     return (
-      <span className="inline-flex items-center gap-0.5 rounded-full border border-emerald-500/25 bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-500">
+      <span className="inline-flex items-center gap-0.5 rounded-full border border-[#6fb89c]/30 bg-[#6fb89c]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#2e7d5f] dark:text-[#86ccb0]">
         <ArrowUpRight className="h-3 w-3" /> Nouveau
       </span>
     );
@@ -34,9 +34,9 @@ function deltaBadge(cur: number, prev: number) {
       className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
         positive
           ? pct > 30
-            ? "border-amber-500/25 bg-amber-500/15 text-amber-500"
-            : "border-emerald-500/25 bg-emerald-500/15 text-emerald-500"
-          : "border-sky-500/25 bg-sky-500/15 text-sky-400"
+            ? "border-[#e3ca83]/35 bg-[#e3ca83]/15 text-[#8a6d1f] dark:text-[#e3ca83]"
+            : "border-[#6fb89c]/30 bg-[#6fb89c]/15 text-[#2e7d5f] dark:text-[#86ccb0]"
+          : "border-[#c4b5fd]/30 bg-[#c4b5fd]/15 text-[#6d5ca6] dark:text-[#c4b5fd]"
       }`}
     >
       {positive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
