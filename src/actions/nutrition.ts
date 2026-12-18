@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  athleteProfile,
   dailyMetActivities,
   dailyNutrition,
   dailyWellness,
@@ -193,6 +194,36 @@ export async function updateDailyNutritionOverridesAction(input: unknown) {
   revalidatePath("/nutrition");
   revalidatePath("/");
   return { ok: true, message: "Options DEJ du jour enregistrées." };
+}
+
+export async function setTefModeAction(
+  date: string,
+  mode: "fixed_point" | "real_intake"
+) {
+  if (mode !== "fixed_point" && mode !== "real_intake") {
+    return { ok: false, message: "Mode TEF invalide." };
+  }
+  const now = new Date().toISOString();
+  await Promise.all([
+    db
+      .insert(dailyNutrition)
+      .values({ date, tefModeOverride: mode, updatedAt: now })
+      .onConflictDoUpdate({
+        target: dailyNutrition.date,
+        set: { tefModeOverride: mode, updatedAt: now },
+      })
+      .run(),
+    db
+      .update(athleteProfile)
+      .set({ tefMode: mode, updatedAt: now })
+      .where(eq(athleteProfile.id, 1))
+      .run(),
+  ]);
+
+  revalidatePath("/nutrition");
+  revalidatePath("/");
+  revalidatePath("/settings");
+  return { ok: true };
 }
 
 export async function updateDailyRawStepsAction(date: string, rawSteps: number) {

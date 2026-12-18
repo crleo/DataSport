@@ -1,7 +1,10 @@
 "use client";
 
+import * as React from "react";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
 import type { DailyDejResult } from "@/lib/nutrition/dej-engine";
+import { setTefModeAction } from "@/actions/nutrition";
+import { cn } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { RingGauge } from "@/components/ui/ring-gauge";
 
@@ -9,6 +12,21 @@ import { RingGauge } from "@/components/ui/ring-gauge";
 const MACRO_COLORS = ["#e2cc8c", "#c4b5fd", "#df7a88"];
 
 export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
+  const [activeTef, setActiveTef] = React.useState<"fixed_point" | "real_intake">(dej.tefMode);
+  const [pending, startTransition] = React.useTransition();
+
+  React.useEffect(() => {
+    setActiveTef(dej.tefMode);
+  }, [dej.tefMode]);
+
+  function onChangeTef(mode: "fixed_point" | "real_intake") {
+    if (mode === activeTef) return;
+    setActiveTef(mode);
+    startTransition(async () => {
+      await setTefModeAction(dej.date, mode);
+    });
+  }
+
   const remaining = Math.round(dej.targetKcal - dej.intake.totalKcal);
   const intakePct = dej.targetKcal > 0 ? Math.round((dej.intake.totalKcal / dej.targetKcal) * 100) : 0;
 
@@ -41,6 +59,40 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
   return (
     <Card>
       <CardContent className="p-4 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/70">
+          <span className="text-[11px] font-medium text-muted-foreground">
+            Mode TEF
+          </span>
+          <div className="inline-flex rounded-lg border border-border bg-secondary/40 p-0.5 text-[11px]">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onChangeTef("fixed_point")}
+              className={cn(
+                "rounded-md px-2.5 py-1 transition-colors cursor-pointer",
+                activeTef === "fixed_point"
+                  ? "bg-primary/15 text-foreground font-medium"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Point fixe
+            </button>
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => onChangeTef("real_intake")}
+              className={cn(
+                "rounded-md px-2.5 py-1 transition-colors cursor-pointer",
+                activeTef === "real_intake"
+                  ? "bg-primary/15 text-foreground font-medium"
+                  : "text-muted-foreground hover:text-foreground"
+              )}
+            >
+              Calories consommées
+            </button>
+          </div>
+        </div>
+
         <div className="grid gap-4 md:grid-cols-12 items-center">
           {/* Whoop-style circular intake / DEJ ring */}
           <div className="md:col-span-3 flex justify-center">
