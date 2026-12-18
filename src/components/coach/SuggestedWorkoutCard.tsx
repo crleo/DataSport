@@ -36,12 +36,12 @@ export function SuggestedWorkoutCard({
   }
 
   return (
-    <div className="mt-2.5 rounded-xl border border-border bg-background/80 p-3 space-y-2 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5">
-          <Badge>{SPORT_LABELS[parsed.sport]}</Badge>
-          <span className="font-semibold">{parsed.title}</span>
-          <span className="text-muted-foreground">· {parsed.date}</span>
+    <div className="mt-2.5 rounded-xl border border-border bg-background/80 p-3 space-y-2 text-xs min-w-0 overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 min-w-0">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+          <Badge className="shrink-0">{SPORT_LABELS[parsed.sport]}</Badge>
+          <span className="font-semibold break-words">{parsed.title}</span>
+          <span className="text-muted-foreground shrink-0">· {parsed.date}</span>
         </div>
         <Button size="sm" variant={added ? "secondary" : "default"} onClick={onAdd} disabled={busy || added}>
           {added ? (

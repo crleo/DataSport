@@ -29,13 +29,13 @@ export function CoachSidebar({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-2 min-w-0 w-full">
       <Button variant="outline" size="sm" className="w-full justify-start" onClick={onNewChat}>
-        <Plus className="h-3.5 w-3.5" />
+        <Plus className="h-3.5 w-3.5 shrink-0" />
         Nouvelle discussion
       </Button>
 
-      <div className="space-y-1 max-h-40 md:max-h-[60dvh] overflow-y-auto">
+      <div className="space-y-1 max-h-40 md:max-h-[60dvh] overflow-y-auto overflow-x-hidden min-w-0">
         {conversations.length === 0 ? (
           <p className="text-[11px] text-muted-foreground px-2 py-3">
             Aucune discussion enregistrée.
@@ -46,13 +46,13 @@ export function CoachSidebar({
               key={c.id}
               href={`/coach?c=${c.id}`}
               className={cn(
-                "group flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors",
+                "group flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors min-w-0 overflow-hidden",
                 c.id === activeId
                   ? "bg-secondary text-foreground font-medium"
                   : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
               )}
             >
-              <span className="flex items-center gap-1.5 min-w-0">
+              <span className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
                 <MessageSquare className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{c.title}</span>
               </span>

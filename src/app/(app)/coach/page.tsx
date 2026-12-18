@@ -12,7 +12,7 @@ export default async function CoachPage({
   const data = await getCoachPageData(params.c);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0 max-w-full overflow-x-hidden">
       <h1 className="text-lg font-bold tracking-tight">Coach IA</h1>
       <CoachChatClient
         conversations={data.conversations}

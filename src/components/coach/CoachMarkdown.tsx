@@ -28,7 +28,7 @@ function renderInline(text: string): React.ReactNode[] {
       nodes.push(
         <code
           key={key++}
-          className="rounded bg-background/70 px-1 py-0.5 font-mono text-[11px]"
+          className="rounded bg-background/70 px-1 py-0.5 font-mono text-[11px] break-all"
         >
           {token.slice(1, -1)}
         </code>
@@ -125,5 +125,9 @@ export function CoachMarkdown({ content }: { content: string }) {
 
   flushList();
 
-  return <div className="space-y-1.5 break-words">{blocks}</div>;
+  return (
+    <div className="space-y-1.5 min-w-0 max-w-full break-words [overflow-wrap:anywhere]">
+      {blocks}
+    </div>
+  );
 }

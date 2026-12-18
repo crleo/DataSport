@@ -42,11 +42,15 @@ export async function getCoachPageData(
         .all()
     : [];
 
+  const isOpenAi = integrations.aiProvider === "openai_compat";
+
   return {
     conversations,
     activeConversationId,
     messages,
-    geminiConfigured: integrations.geminiConfigured,
-    geminiModel: integrations.geminiModel,
+    geminiConfigured: isOpenAi
+      ? integrations.openaiConfigured
+      : integrations.geminiConfigured,
+    geminiModel: isOpenAi ? integrations.openaiModel : integrations.geminiModel,
   };
 }
