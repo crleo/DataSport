@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "motion/react";
 import { Lock } from "lucide-react";
 import { DataSportLogo } from "@/components/layout/DataSportLogo";
 import { Button } from "@/components/ui/button";
@@ -42,58 +41,46 @@ function LoginForm() {
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 14, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: "spring", stiffness: 260, damping: 24 }}
-      className="w-full max-w-sm"
-    >
-      <Card className="border-[#c4b5fd]/25">
-        <CardHeader className="text-center space-y-3 pb-4">
-          <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ delay: 0.08, type: "spring", stiffness: 320, damping: 20 }}
-            className="mx-auto rounded-2xl p-1 ring-1 ring-[#c4b5fd]/25"
-          >
-            <DataSportLogo size={52} />
-          </motion.div>
-          <CardTitle className="text-lg uppercase tracking-[0.22em] font-extrabold">
-            DataSport
-          </CardTitle>
-          <p className="text-xs font-medium text-[#6d5ca6] dark:text-[#e3ca83]/90 tracking-wide">
-            Endurance · Data · Performance
-          </p>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="password">Mot de passe</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  id="password"
-                  type="password"
-                  autoFocus
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  className="pl-9"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-              </div>
+    <Card className="w-full max-w-sm">
+      <CardHeader className="text-center space-y-3 pb-4">
+        <div className="mx-auto">
+          <DataSportLogo size={48} />
+        </div>
+        <CardTitle className="text-base uppercase tracking-[0.2em] font-bold">
+          DataSport
+        </CardTitle>
+        <p className="text-xs text-muted-foreground">
+          Endurance · Data · Performance
+        </p>
+      </CardHeader>
+      <CardContent>
+        <form onSubmit={onSubmit} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="password">Mot de passe</Label>
+            <div className="relative">
+              <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                id="password"
+                type="password"
+                autoFocus
+                autoComplete="current-password"
+                placeholder="••••••••"
+                className="pl-9"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
             </div>
-            {error && (
-              <p className="text-xs text-destructive font-medium">{error}</p>
-            )}
-            <Button type="submit" className="w-full h-10" disabled={loading}>
-              {loading ? "Connexion..." : "Accéder à DataSport"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </motion.div>
+          </div>
+          {error && (
+            <p className="text-xs text-destructive font-medium">{error}</p>
+          )}
+          <Button type="submit" className="w-full" disabled={loading}>
+            {loading ? "Connexion..." : "Accéder à DataSport"}
+          </Button>
+        </form>
+      </CardContent>
+    </Card>
   );
 }
 

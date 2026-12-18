@@ -1,19 +1,16 @@
 "use client";
 
-import { motion } from "motion/react";
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from "recharts";
 import type { DailyDejResult } from "@/lib/nutrition/dej-engine";
 import { Card, CardContent } from "@/components/ui/card";
 import { RingGauge } from "@/components/ui/ring-gauge";
-import { AnimatedValueText, SPRING_SOFT } from "@/components/ui/motion-primitives";
 
 // Glucides (jaune mat), Protéines (mauve clair), Lipides (corail poudré)
-const MACRO_COLORS = ["#e3ca83", "#c4b5fd", "#df7a88"];
+const MACRO_COLORS = ["#e2cc8c", "#c4b5fd", "#df7a88"];
 
 export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
   const remaining = Math.round(dej.targetKcal - dej.intake.totalKcal);
-  const intakePct =
-    dej.targetKcal > 0 ? Math.round((dej.intake.totalKcal / dej.targetKcal) * 100) : 0;
+  const intakePct = dej.targetKcal > 0 ? Math.round((dej.intake.totalKcal / dej.targetKcal) * 100) : 0;
 
   const pKcal = dej.targetMacros.proteinG * 4;
   const cKcal = dej.targetMacros.carbsG * 4;
@@ -43,15 +40,15 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
 
   return (
     <Card>
-      <CardContent className="p-4">
+      <CardContent className="p-4 space-y-4">
         <div className="grid gap-4 md:grid-cols-12 items-center">
-          {/* Whoop v2 DEJ Ring */}
+          {/* Whoop-style circular intake / DEJ ring */}
           <div className="md:col-span-3 flex justify-center">
             <RingGauge
               value={dej.intake.totalKcal}
               max={dej.targetKcal}
-              size={116}
-              strokeWidth={8.5}
+              size={112}
+              strokeWidth={8}
               valueText={`${intakePct}%`}
               sublabel={`${Math.round(dej.intake.totalKcal)} kcal`}
               label="Objectif jour"
@@ -65,65 +62,64 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
             />
           </div>
 
-          {/* Telemetry calorie KPIs */}
-          <div className="md:col-span-4 grid grid-cols-2 gap-2.5 text-xs">
-            <div className="rounded-xl border border-border/70 bg-secondary/45 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+          {/* Core calorie KPIs */}
+          <div className="md:col-span-4 grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl bg-secondary/50 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 DEJ ({dej.tefMode === "fixed_point" ? "TEF moy." : "TEF réelle"})
               </p>
-              <AnimatedValueText
-                text={`${Math.round(dej.dejKcal)}`}
-                className="block text-xl font-extrabold tabular-nums mt-0.5 text-[#6d5ca6] dark:text-[#c4b5fd]"
-              />
-              <p className="text-[11px] text-muted-foreground tabular-nums">
+              <p className="text-xl font-bold tabular-nums mt-0.5">
+                {Math.round(dej.dejKcal)}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
                 Sport +{Math.round(dej.sportNetKcal + dej.metActivitiesNetKcal)} · {dej.netSteps} pas
               </p>
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-secondary/45 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="rounded-xl bg-secondary/50 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Cible {dej.kcalOffset !== 0 ? `(${dej.kcalOffset > 0 ? "+" : ""}${dej.kcalOffset})` : "jour"}
               </p>
-              <AnimatedValueText
-                text={`${Math.round(dej.targetKcal)}`}
-                className="block text-xl font-extrabold tabular-nums mt-0.5"
-              />
-              <p className="text-[11px] text-muted-foreground tabular-nums">
+              <p className="text-xl font-bold tabular-nums mt-0.5">
+                {Math.round(dej.targetKcal)}
+              </p>
+              <p className="text-[11px] text-muted-foreground">
                 {dej.weightKg} kg · TEF +{Math.round(dej.tefKcal)}
               </p>
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-secondary/45 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="rounded-xl bg-secondary/50 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 {remaining >= 0 ? "Reste" : "Surplus"}
               </p>
-              <AnimatedValueText
-                text={remaining >= 0 ? `${remaining}` : `+${Math.abs(remaining)}`}
-                className={`block text-xl font-extrabold tabular-nums mt-0.5 ${
+              <p
+                className={`text-xl font-bold tabular-nums mt-0.5 ${
                   Math.abs(remaining) <= 200
                     ? "text-[#2e7d5f] dark:text-[#86ccb0]"
                     : remaining < -300
-                      ? "text-[#8a6d1f] dark:text-[#e3ca83]"
+                      ? "text-[#8a6d1f] dark:text-[#e2cc8c]"
                       : "text-foreground"
                 }`}
-              />
+              >
+                {remaining >= 0 ? remaining : `+${Math.abs(remaining)}`}
+              </p>
               <p className="text-[11px] text-muted-foreground">kcal vs cible</p>
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-secondary/45 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="rounded-xl bg-secondary/50 p-3">
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
                 Bilan vs DEJ
               </p>
-              <AnimatedValueText
-                text={`${dej.balanceKcal >= 0 ? "+" : ""}${Math.round(dej.balanceKcal)}`}
-                className="block text-xl font-extrabold tabular-nums mt-0.5"
-              />
+              <p className="text-xl font-bold tabular-nums mt-0.5">
+                {dej.balanceKcal >= 0 ? "+" : ""}
+                {Math.round(dej.balanceKcal)}
+              </p>
               <p className="text-[11px] text-muted-foreground">kcal net</p>
             </div>
           </div>
 
-          {/* Recommended daily Macros circular chart + animated bars */}
-          <div className="md:col-span-5 flex flex-col sm:flex-row items-center gap-3 rounded-xl border border-border/80 bg-secondary/30 p-3 min-w-0">
+          {/* Recommended daily Macros circular chart (Glucides / Protéines / Lipides) */}
+          <div className="md:col-span-5 flex flex-col xs:flex-row sm:flex-row items-center gap-3 rounded-xl border border-border/80 bg-secondary/25 p-3 min-w-0">
             <div className="h-24 w-24 sm:h-28 sm:w-28 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -131,8 +127,8 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
                     data={recommendedChart}
                     dataKey="kcal"
                     nameKey="name"
-                    innerRadius={28}
-                    outerRadius={44}
+                    innerRadius={26}
+                    outerRadius={42}
                     paddingAngle={3}
                     stroke="none"
                     isAnimationActive={false}
@@ -145,7 +141,7 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
                     formatter={(val) => [`${val ?? 0} kcal`, "Recommandé"]}
                     contentStyle={{
                       fontSize: 11,
-                      borderRadius: 10,
+                      borderRadius: 8,
                       backgroundColor: "var(--card)",
                       borderColor: "var(--border)",
                     }}
@@ -154,34 +150,23 @@ export function DejKpiHeader({ dej }: { dej: DailyDejResult }) {
               </ResponsiveContainer>
             </div>
 
-            <div className="flex-1 w-full min-w-0 space-y-2 text-xs">
+            <div className="flex-1 w-full min-w-0 space-y-1.5 text-xs">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
                 Répartition recommandée / jour
               </p>
               {recommendedChart.map((m, idx) => (
-                <div key={m.name} className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5 font-medium">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: MACRO_COLORS[idx] }}
-                      />
-                      <span>{m.name}</span>
-                    </span>
-                    <span className="tabular-nums font-bold">
-                      {m.grams} g{" "}
-                      <span className="text-muted-foreground font-normal">({m.pct}%)</span>
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      animate={{ width: `${m.pct}%` }}
-                      transition={{ ...SPRING_SOFT, delay: idx * 0.06 }}
-                      className="h-full rounded-full"
+                <div key={m.name} className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5">
+                    <span
+                      className="h-2.5 w-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: MACRO_COLORS[idx] }}
                     />
-                  </div>
+                    <span>{m.name}</span>
+                  </span>
+                  <span className="tabular-nums font-semibold">
+                    {m.grams} g{" "}
+                    <span className="text-muted-foreground font-normal">({m.pct}%)</span>
+                  </span>
                 </div>
               ))}
             </div>

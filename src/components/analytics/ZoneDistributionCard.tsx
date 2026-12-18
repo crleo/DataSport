@@ -13,7 +13,7 @@ function ZoneRow({ z }: { z: ZoneWindowSummary }) {
       </div>
       <div className="flex h-3 w-full overflow-hidden rounded-full bg-secondary">
         <div className="bg-[#6fb89c]" style={{ width: `${z.z1Pct}%` }} />
-        <div className="bg-[#e3ca83]" style={{ width: `${z.z2Pct}%` }} />
+        <div className="bg-[#e2cc8c]" style={{ width: `${z.z2Pct}%` }} />
         <div className="bg-[#df7a88]" style={{ width: `${z.z3Pct}%` }} />
       </div>
       <div className="flex flex-wrap justify-between gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">

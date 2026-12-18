@@ -1,9 +1,6 @@
-"use client";
-
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { WeeklyVolumeBucket } from "@/lib/physiology/analytics";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StaggerContainer, StaggerItem } from "@/components/ui/motion-primitives";
 
 function deltaBadge(cur: number, prev: number) {
   if (prev <= 0 && cur <= 0) {
@@ -15,7 +12,7 @@ function deltaBadge(cur: number, prev: number) {
   }
   if (prev <= 0) {
     return (
-      <span className="inline-flex items-center gap-0.5 rounded-full border border-[#6fb89c]/30 bg-[#6fb89c]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#2e7d5f] dark:text-[#86ccb0]">
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-[#6fb89c]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#2e7d5f] dark:text-[#86ccb0]">
         <ArrowUpRight className="h-3 w-3" /> Nouveau
       </span>
     );
@@ -31,12 +28,12 @@ function deltaBadge(cur: number, prev: number) {
   const positive = pct > 0;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
         positive
           ? pct > 30
-            ? "border-[#e3ca83]/35 bg-[#e3ca83]/15 text-[#8a6d1f] dark:text-[#e3ca83]"
-            : "border-[#6fb89c]/30 bg-[#6fb89c]/15 text-[#2e7d5f] dark:text-[#86ccb0]"
-          : "border-[#c4b5fd]/30 bg-[#c4b5fd]/15 text-[#6d5ca6] dark:text-[#c4b5fd]"
+            ? "bg-[#e2cc8c]/18 text-[#8a6d1f] dark:text-[#e2cc8c]"
+            : "bg-[#6fb89c]/15 text-[#2e7d5f] dark:text-[#86ccb0]"
+          : "bg-[#c4b5fd]/15 text-[#6d5ca6] dark:text-[#c4b5fd]"
       }`}
     >
       {positive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
@@ -86,30 +83,25 @@ export function WeeklyComparisonCard({ buckets }: { buckets: WeeklyVolumeBucket[
     <Card>
       <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2">
         <CardTitle>Bilan semaine (S vs S−1)</CardTitle>
-        <span className="text-[11px] font-medium text-muted-foreground">
+        <span className="text-[11px] text-muted-foreground">
           {cur.label} vs {prev.label}
         </span>
       </CardHeader>
-      <CardContent>
-        <StaggerContainer className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-          {items.map((it) => (
-            <StaggerItem
-              key={it.label}
-              className="rounded-xl border border-border/70 bg-secondary/45 p-3 space-y-1"
-            >
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  {it.label}
-                </span>
-                {deltaBadge(it.cur, it.prev)}
-              </div>
-              <p className="text-base sm:text-lg font-extrabold tabular-nums">{it.val}</p>
-              <p className="text-[10px] text-muted-foreground tabular-nums">
-                Sem. préc. : {it.prevLabel}
-              </p>
-            </StaggerItem>
-          ))}
-        </StaggerContainer>
+      <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        {items.map((it) => (
+          <div key={it.label} className="rounded-xl bg-secondary/50 p-2.5 space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                {it.label}
+              </span>
+              {deltaBadge(it.cur, it.prev)}
+            </div>
+            <p className="text-base sm:text-lg font-bold tabular-nums">{it.val}</p>
+            <p className="text-[10px] text-muted-foreground tabular-nums">
+              Sem. préc. : {it.prevLabel}
+            </p>
+          </div>
+        ))}
       </CardContent>
     </Card>
   );

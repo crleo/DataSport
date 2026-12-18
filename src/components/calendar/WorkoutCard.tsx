@@ -29,7 +29,7 @@ export function WorkoutCard({
     <button
       type="button"
       onClick={onClick}
-      className={`ds-card-interactive w-full text-left rounded-xl border border-border border-l-4 ${accent.border} bg-card p-2.5 hover:bg-secondary/60 hover:border-foreground/20 cursor-pointer space-y-1.5`}
+      className={`w-full text-left rounded-xl border border-border border-l-4 ${accent.border} bg-card p-2.5 hover:bg-secondary/60 transition-colors cursor-pointer space-y-1.5`}
     >
       <div className="flex items-start justify-between gap-1.5">
         <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${accent.badge}`}>

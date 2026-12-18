@@ -87,7 +87,7 @@ export function CalendarBoard({
         key={date}
         className={cn(
           "flex flex-col rounded-xl border bg-card/70 p-2.5 min-h-[140px] space-y-2",
-          isToday ? "border-[#c4b5fd]/55 ring-1 ring-[#c4b5fd]/20" : "border-border"
+          isToday ? "border-[#c4b5fd]/50 ring-1 ring-[#c4b5fd]/20" : "border-border"
         )}
       >
         <div className="flex items-center justify-between gap-1">
@@ -95,7 +95,7 @@ export function CalendarBoard({
             <span
               className={cn(
                 "text-xs font-bold uppercase",
-                isToday ? "text-[#7c6bb8] dark:text-[#c4b5fd]" : "text-muted-foreground"
+                isToday ? "text-[#6d5ca6] dark:text-[#c4b5fd]" : "text-muted-foreground"
               )}
             >
               {weekday}

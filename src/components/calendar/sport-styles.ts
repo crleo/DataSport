@@ -23,9 +23,9 @@ export const SPORT_ACCENT: Record<
     short: "Natation",
   },
   strength: {
-    border: "border-l-[#d4b86a] dark:border-l-[#e3ca83]",
-    badge: "bg-[#e3ca83]/18 text-[#8a6d1f] dark:text-[#e3ca83]",
-    dot: "bg-[#d4b86a] dark:bg-[#e3ca83]",
+    border: "border-l-[#d4b86a] dark:border-l-[#e2cc8c]",
+    badge: "bg-[#e2cc8c]/18 text-[#8a6d1f] dark:text-[#e2cc8c]",
+    dot: "bg-[#d4b86a] dark:bg-[#e2cc8c]",
     short: "Muscu",
   },
   mobility: {

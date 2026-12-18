@@ -28,7 +28,7 @@ function flattenSteps(steps: WorkoutStep[]): LeafWorkoutStep[] {
 
 const ZONE_BAR_STYLE = {
   Z1: { color: "bg-[#6fb89c]", height: 42 },
-  Z2: { color: "bg-[#e3ca83]", height: 72 },
+  Z2: { color: "bg-[#e2cc8c]", height: 72 },
   Z3: { color: "bg-[#df7a88]", height: 100 },
 } as const;
 
@@ -70,9 +70,8 @@ export function WorkoutStructureBars({
               style={{
                 width: `${pct}%`,
                 height: `${h}%`,
-                animationDelay: `${Math.min(idx * 18, 220)}ms`,
               }}
-              className={`ds-bar-grow rounded-t-[3px] min-w-[3px] ${style.color}`}
+              className={`rounded-t-[3px] min-w-[3px] ${style.color}`}
               title={`${b.label ?? b.type} · ${b.targetZone}`}
             />
           );
@@ -93,15 +92,15 @@ export function WorkoutStructureBars({
           aria-label="Répartition 3 zones"
         >
           <div
-            className="bg-[#6fb89c] transition-all"
+            className="bg-[#6fb89c]"
             style={{ width: `${(analytics.zoneSec.z1 / total) * 100}%` }}
           />
           <div
-            className="bg-[#e3ca83] transition-all"
+            className="bg-[#e2cc8c]"
             style={{ width: `${(analytics.zoneSec.z2 / total) * 100}%` }}
           />
           <div
-            className="bg-[#df7a88] transition-all"
+            className="bg-[#df7a88]"
             style={{ width: `${(analytics.zoneSec.z3 / total) * 100}%` }}
           />
         </div>

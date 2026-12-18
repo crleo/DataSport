@@ -24,8 +24,8 @@ export function SheetContent({
         className={cn(
           "fixed z-50 overflow-y-auto overscroll-contain border-border bg-card px-4 sm:px-5 shadow-2xl focus:outline-none",
           side === "right"
-            ? "ds-sheet-right inset-y-0 right-0 h-dvh w-full max-w-xl border-l pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]"
-            : "ds-sheet-bottom inset-x-0 bottom-0 max-h-[88dvh] rounded-t-2xl border-t pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+            ? "inset-y-0 right-0 h-dvh w-full max-w-xl border-l pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]"
+            : "inset-x-0 bottom-0 max-h-[88dvh] rounded-t-2xl border-t pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]",
           className
         )}
         {...props}

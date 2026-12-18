@@ -85,7 +85,7 @@ export function VolumeChart({ buckets }: { buckets: WeeklyVolumeBucket[] }) {
                   <Bar dataKey="Course" stackId="a" fill="#c4b5fd" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
                   <Bar dataKey="Vélo" stackId="a" fill="#6fb89c" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
                   <Bar dataKey="Natation" stackId="a" fill="#8fa8bc" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
-                  <Bar dataKey="Muscu" stackId="a" fill="#e3ca83" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
+                  <Bar dataKey="Muscu" stackId="a" fill="#e2cc8c" isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
                   <Bar dataKey="Autre" stackId="a" fill="#cda1da" radius={[4, 4, 0, 0]} isAnimationActive={false} onClick={(d) => handleBarClick(d.payload)} />
                 </>
               ) : (

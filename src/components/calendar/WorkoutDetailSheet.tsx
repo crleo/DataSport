@@ -133,7 +133,7 @@ export function WorkoutDetailSheet({
                 title={`Z1: ${formatDuration(analytics.zoneSec.z1)}`}
               />
               <div
-                className="bg-[#e3ca83]"
+                className="bg-[#e2cc8c]"
                 style={{ width: `${(analytics.zoneSec.z2 / totalZoneSec) * 100}%` }}
                 title={`Z2: ${formatDuration(analytics.zoneSec.z2)}`}
               />

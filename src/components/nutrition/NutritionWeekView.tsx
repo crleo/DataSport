@@ -131,7 +131,7 @@ export function NutritionWeekView({
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <Bar yAxisId="kcal" dataKey="Apports" fill="#c4b5fd" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Line yAxisId="kcal" type="monotone" dataKey="DEJ" stroke="#e3ca83" strokeWidth={2} dot={false} isAnimationActive={false} />
+                <Line yAxisId="kcal" type="monotone" dataKey="DEJ" stroke="#e2cc8c" strokeWidth={2} dot={false} isAnimationActive={false} />
                 <Line yAxisId="kg" type="monotone" dataKey="Poids" stroke="#6fb89c" strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>

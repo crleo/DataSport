@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { AnimatePresence, motion } from "motion/react";
 import { ChevronDown, ChevronUp, HeartPulse, Minus, Plus } from "lucide-react";
 import { upsertWellnessAction } from "@/actions/wellness";
 import type { DailyWellnessRow } from "@/db/schema";
@@ -26,7 +25,7 @@ function ScalePills({
     const bad = invertColor ? n >= 4 : n <= 2;
     if (good) return "bg-[#6fb89c] text-[#14121b] border-[#6fb89c]";
     if (bad) return "bg-[#df7a88] text-white border-[#df7a88]";
-    return "bg-[#e3ca83] text-[#14121b] border-[#e3ca83]";
+    return "bg-[#e2cc8c] text-[#14121b] border-[#e2cc8c]";
   };
 
   return (
@@ -36,20 +35,18 @@ function ScalePills({
         {[1, 2, 3, 4, 5].map((n) => {
           const active = value === String(n);
           return (
-            <motion.button
+            <button
               key={n}
               type="button"
-              whileTap={{ scale: 0.9 }}
-              transition={{ type: "spring", stiffness: 500, damping: 25 }}
               onClick={() => onChange(active ? "" : String(n))}
-              className={`h-9 rounded-xl border text-xs font-bold tabular-nums transition-colors cursor-pointer ${
+              className={`h-9 rounded-lg border text-xs font-bold tabular-nums transition-colors cursor-pointer ${
                 active
                   ? activeTone(n)
-                  : "border-border bg-secondary/45 text-muted-foreground hover:text-foreground"
+                  : "border-border bg-secondary/40 text-muted-foreground hover:text-foreground"
               }`}
             >
               {n}
-            </motion.button>
+            </button>
           );
         })}
       </div>
@@ -139,16 +136,8 @@ export function WellnessCard({
         {open ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
       </button>
 
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden"
-          >
-            <CardContent className="pt-0 border-t border-border">
+      {open && (
+        <CardContent className="pt-0 border-t border-border">
           <form onSubmit={onSubmit} className="space-y-3 pt-3">
             <div className="grid gap-3 sm:grid-cols-3">
               <ScalePills label="Qualité sommeil" value={sleepQuality} onChange={setSleepQuality} />
@@ -204,10 +193,8 @@ export function WellnessCard({
               </Button>
             </div>
           </form>
-            </CardContent>
-          </motion.div>
-        )}
-      </AnimatePresence>
+        </CardContent>
+      )}
     </Card>
   );
 }

@@ -46,7 +46,7 @@ export function ToastViewport() {
       {items.map((t) => (
         <div
           key={t.id}
-          className={`ds-fade-up pointer-events-auto flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-md ${
+          className={`pointer-events-auto flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-md ${
             t.tone === "success"
               ? "border-[#6fb89c]/40 bg-card text-[#2e7d5f] dark:text-[#86ccb0]"
               : t.tone === "error"
