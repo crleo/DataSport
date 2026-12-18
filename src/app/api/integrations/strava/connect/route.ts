@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
-import { getStravaConfig } from "@/lib/import/strava";
+import { getStravaConfig, resolveRequestOrigin } from "@/lib/import/strava";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(): Promise<NextResponse> {
-  const cfg = getStravaConfig();
+export async function GET(request: Request): Promise<NextResponse> {
+  const origin = resolveRequestOrigin(request);
+  const cfg = getStravaConfig(origin);
   if (!cfg.clientId || !cfg.clientSecret) {
     return NextResponse.json(
       { ok: false, message: "STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET manquants." },

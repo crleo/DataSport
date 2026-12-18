@@ -15,10 +15,38 @@ export interface StravaWebhookSubscription {
   updated_at?: string;
 }
 
-export function getStravaConfig() {
+export function resolveRequestOrigin(request: Request): string {
+  const envUrl =
+    process.env.APP_BASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    "";
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || request.headers.get("host")?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+
+  if (envUrl && !envUrl.includes("localhost") && !envUrl.includes("127.0.0.1")) {
+    return envUrl.replace(/\/+$/, "");
+  }
+  if (host) {
+    const proto =
+      forwardedProto || (request.url.startsWith("https://") ? "https" : "http");
+    return `${proto}://${host}`;
+  }
+  return (envUrl || new URL(request.url).origin || "http://localhost:3000").replace(/\/+$/, "");
+}
+
+export function getStravaConfig(requestOrigin?: string) {
   const clientId = process.env.STRAVA_CLIENT_ID?.trim() ?? "";
   const clientSecret = process.env.STRAVA_CLIENT_SECRET?.trim() ?? "";
-  const baseUrl = (process.env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+  const envBase =
+    process.env.APP_BASE_URL?.trim() ||
+    process.env.NEXT_PUBLIC_APP_URL?.trim() ||
+    "";
+  const baseUrl = (
+    requestOrigin ||
+    envBase ||
+    "http://localhost:3000"
+  ).replace(/\/+$/, "");
   const webhookCallbackUrl =
     process.env.STRAVA_WEBHOOK_CALLBACK_URL?.trim() ||
     `${baseUrl}/api/integrations/strava/webhook`;

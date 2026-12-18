@@ -29,12 +29,16 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
+    const forwardedProto = request.headers.get("x-forwarded-proto");
+    const isHttpsRequest =
+      forwardedProto === "https" || request.url.startsWith("https://");
+
     const token = await createSessionToken();
     const response = NextResponse.json({ ok: true, message: "Connecté." });
     response.cookies.set(SESSION_COOKIE_NAME, token, {
       httpOnly: true,
       sameSite: "lax",
-      secure: process.env.NODE_ENV === "production" && process.env.APP_BASE_URL?.startsWith("https://"),
+      secure: isHttpsRequest || process.env.COOKIE_SECURE === "true",
       path: "/",
       maxAge: SESSION_TTL_SECONDS,
     });
