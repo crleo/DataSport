@@ -6,6 +6,7 @@ import { addNutritionEntryAction } from "@/actions/nutrition";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
+import { showToast } from "@/components/ui/toast";
 
 type Mode = "direct_kcal" | "effort_carbs";
 
@@ -44,6 +45,7 @@ export function QuickIntakeBar({
       directKcal: mode === "direct_kcal" ? Number(kcal) || 0 : 0,
     });
     setSaving(false);
+    showToast(res.ok ? "Apport ajouté" : res.message, res.ok ? "success" : "error");
     if (res.ok) {
       setLabel("");
       setKcal("");

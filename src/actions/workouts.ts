@@ -201,6 +201,41 @@ export async function deleteWorkoutAction(id: string): Promise<WorkoutActionResu
   return { ok: true, message: "Séance supprimée." };
 }
 
+export async function completeWorkoutQuickAction(
+  id: string
+): Promise<WorkoutActionResult> {
+  const row = await db.select().from(workouts).where(eq(workouts.id, id)).get();
+  if (!row) return { ok: false, message: "Séance introuvable." };
+
+  const durationSec = row.durationSec ?? row.plannedDurationSec;
+  const distanceM = row.distanceM ?? row.plannedDistanceM;
+  const tss = row.tss ?? row.plannedTss;
+  const avgPaceSecKm =
+    row.avgPaceSecKm ??
+    (row.sport === "run" && durationSec && distanceM && distanceM > 100
+      ? Math.round((durationSec / distanceM) * 1000)
+      : null);
+
+  await db
+    .update(workouts)
+    .set({
+      status: "completed",
+      durationSec,
+      movingDurationSec: row.movingDurationSec ?? durationSec,
+      distanceM,
+      tss,
+      avgPaceSecKm,
+      updatedAt: new Date().toISOString(),
+    })
+    .where(eq(workouts.id, id))
+    .run();
+
+  revalidatePath("/");
+  revalidatePath("/nutrition");
+  revalidatePath("/analytics");
+  return { ok: true, message: `« ${row.title} » marquée comme réalisée !`, id };
+}
+
 export async function duplicateWeekAction(
   sourceMondayIso: string
 ): Promise<WorkoutActionResult> {

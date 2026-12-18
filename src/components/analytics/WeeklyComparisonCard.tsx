@@ -1,0 +1,108 @@
+import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
+import type { WeeklyVolumeBucket } from "@/lib/physiology/analytics";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+
+function deltaBadge(cur: number, prev: number) {
+  if (prev <= 0 && cur <= 0) {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+        <Minus className="h-3 w-3" /> 0%
+      </span>
+    );
+  }
+  if (prev <= 0) {
+    return (
+      <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-500">
+        <ArrowUpRight className="h-3 w-3" /> Nouveau
+      </span>
+    );
+  }
+  const pct = Math.round(((cur - prev) / prev) * 100);
+  if (pct === 0) {
+    return (
+      <span className="inline-flex items-center gap-0.5 text-[10px] text-muted-foreground">
+        <Minus className="h-3 w-3" /> 0%
+      </span>
+    );
+  }
+  const positive = pct > 0;
+  return (
+    <span
+      className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+        positive
+          ? pct > 30
+            ? "bg-amber-500/15 text-amber-500"
+            : "bg-emerald-500/15 text-emerald-500"
+          : "bg-sky-500/15 text-sky-400"
+      }`}
+    >
+      {positive ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+      {positive ? `+${pct}%` : `${pct}%`}
+    </span>
+  );
+}
+
+/** Expressive Whoop / Campus Coach weekly comparison strip (Current week S vs previous week S-1). */
+export function WeeklyComparisonCard({ buckets }: { buckets: WeeklyVolumeBucket[] }) {
+  if (buckets.length < 2) return null;
+  const cur = buckets[buckets.length - 1];
+  const prev = buckets[buckets.length - 2];
+
+  const items = [
+    {
+      label: "Volume",
+      val: `${cur.totalHours.toFixed(1)} h`,
+      prevLabel: `${prev.totalHours.toFixed(1)} h`,
+      cur: cur.totalHours,
+      prev: prev.totalHours,
+    },
+    {
+      label: "Distance",
+      val: `${cur.totalKm.toFixed(1)} km`,
+      prevLabel: `${prev.totalKm.toFixed(1)} km`,
+      cur: cur.totalKm,
+      prev: prev.totalKm,
+    },
+    {
+      label: "Charge (TSS)",
+      val: `${Math.round(cur.totalTss)}`,
+      prevLabel: `${Math.round(prev.totalTss)}`,
+      cur: cur.totalTss,
+      prev: prev.totalTss,
+    },
+    {
+      label: "Dénivelé D+",
+      val: `${Math.round(cur.totalElevationM)} m`,
+      prevLabel: `${Math.round(prev.totalElevationM)} m`,
+      cur: cur.totalElevationM,
+      prev: prev.totalElevationM,
+    },
+  ];
+
+  return (
+    <Card className="ds-fade-up">
+      <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-2">
+        <CardTitle>Bilan semaine (S vs S−1)</CardTitle>
+        <span className="text-[11px] text-muted-foreground">
+          {cur.label} vs {prev.label}
+        </span>
+      </CardHeader>
+      <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+        {items.map((it) => (
+          <div key={it.label} className="rounded-xl bg-secondary/50 p-2.5 space-y-1">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                {it.label}
+              </span>
+              {deltaBadge(it.cur, it.prev)}
+            </div>
+            <p className="text-base sm:text-lg font-bold tabular-nums">{it.val}</p>
+            <p className="text-[10px] text-muted-foreground tabular-nums">
+              Sem. préc. : {it.prevLabel}
+            </p>
+          </div>
+        ))}
+      </CardContent>
+    </Card>
+  );
+}

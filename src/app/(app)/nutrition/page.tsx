@@ -2,6 +2,7 @@ import { getNutritionPageData } from "@/db/queries/nutrition";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DayRibbon } from "@/components/nutrition/DayRibbon";
 import { DejKpiHeader } from "@/components/nutrition/DejKpiHeader";
+import { QuickStepsBar } from "@/components/nutrition/QuickStepsBar";
 import { QuickIntakeBar } from "@/components/nutrition/QuickIntakeBar";
 import { IntakeEntriesList } from "@/components/nutrition/IntakeEntriesList";
 import { FavoritesSheet } from "@/components/nutrition/FavoritesSheet";
@@ -51,6 +52,12 @@ export default async function NutritionPage({
             today={data.today}
           />
           <DejKpiHeader dej={data.dayDej} />
+          <QuickStepsBar
+            date={data.selectedDate}
+            rawSteps={data.dayDej.rawSteps}
+            netSteps={data.dayDej.netSteps}
+            deductedSportSteps={data.dayDej.deductedSportSteps}
+          />
           <QuickIntakeBar
             date={data.selectedDate}
             toolbarExtra={

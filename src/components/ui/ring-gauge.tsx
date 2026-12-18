@@ -1,9 +1,11 @@
+"use client";
+
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Whoop-inspired minimalist circular ring gauge.
- * Monochrome track with optional subtle physiological status tone.
+ * Whoop / Campus Coach circular ring gauge with smooth entrance fill
+ * and expressive physiological status glow.
  */
 export function RingGauge({
   value,
@@ -29,7 +31,13 @@ export function RingGauge({
   const pct = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
   const r = (size - strokeWidth) / 2;
   const circ = 2 * Math.PI * r;
-  const dashOffset = circ * (1 - pct);
+  const targetOffset = circ * (1 - pct);
+
+  const [mounted, setMounted] = React.useState(false);
+  React.useEffect(() => {
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
 
   const strokeClass =
     tone === "good"
@@ -38,7 +46,16 @@ export function RingGauge({
         ? "stroke-amber-400"
         : tone === "alert"
           ? "stroke-rose-500"
-          : "stroke-foreground";
+          : "stroke-sky-400";
+
+  const glowStyle =
+    tone === "good"
+      ? "drop-shadow(0 0 6px rgba(52,211,153,0.45))"
+      : tone === "warn"
+        ? "drop-shadow(0 0 6px rgba(251,191,36,0.45))"
+        : tone === "alert"
+          ? "drop-shadow(0 0 6px rgba(244,63,94,0.5))"
+          : "drop-shadow(0 0 5px rgba(56,189,248,0.35))";
 
   return (
     <div className={cn("flex flex-col items-center gap-1 min-w-0 w-full", className)}>
@@ -46,7 +63,7 @@ export function RingGauge({
         className="relative flex items-center justify-center w-full aspect-square"
         style={{ maxWidth: size, maxHeight: size }}
       >
-        <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-full -rotate-90">
+        <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-full -rotate-90 overflow-visible">
           <circle
             cx={size / 2}
             cy={size / 2}
@@ -63,8 +80,12 @@ export function RingGauge({
             strokeWidth={strokeWidth}
             strokeLinecap="round"
             strokeDasharray={circ}
-            strokeDashoffset={dashOffset}
-            className={cn("transition-[stroke-dashoffset] duration-300", strokeClass)}
+            strokeDashoffset={mounted ? targetOffset : circ}
+            style={{ filter: pct > 0 ? glowStyle : undefined }}
+            className={cn(
+              "transition-[stroke-dashoffset] duration-700 ease-out",
+              strokeClass
+            )}
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-1.5">

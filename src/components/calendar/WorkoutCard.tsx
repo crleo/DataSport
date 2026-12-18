@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, CircleDashed } from "lucide-react";
 import type { WorkoutRow } from "@/db/schema";
 import { formatDuration, formatPace } from "@/lib/utils";
 import { SPORT_ACCENT } from "./sport-styles";
+import { WorkoutStructureBars } from "./WorkoutStructureBars";
 
 export function WorkoutCard({
   workout,
@@ -28,10 +29,10 @@ export function WorkoutCard({
     <button
       type="button"
       onClick={onClick}
-      className={`w-full text-left rounded-lg border border-border border-l-4 ${accent.border} bg-card p-2.5 hover:bg-secondary/50 transition-colors cursor-pointer space-y-1.5`}
+      className={`ds-card-interactive w-full text-left rounded-xl border border-border border-l-4 ${accent.border} bg-card p-2.5 hover:bg-secondary/60 hover:border-foreground/20 cursor-pointer space-y-1.5`}
     >
       <div className="flex items-start justify-between gap-1.5">
-        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${accent.badge}`}>
+        <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${accent.badge}`}>
           {accent.short}
         </span>
         {isCompleted ? (
@@ -39,7 +40,7 @@ export function WorkoutCard({
         ) : workout.status === "skipped" ? (
           <CircleDashed className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
         ) : (
-          <Clock className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+          <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
         )}
       </div>
 
@@ -47,7 +48,13 @@ export function WorkoutCard({
         {workout.title}
       </p>
 
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+      <WorkoutStructureBars
+        structureJson={workout.structureJson}
+        analyticsJson={workout.analyticsJson}
+        compact
+      />
+
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground tabular-nums">
         {dur ? <span>{formatDuration(dur)}</span> : null}
         {dist ? <span>{(dist / 1000).toFixed(1)} km</span> : null}
         {workout.sport === "run" && workout.avgPaceSecKm ? (
@@ -57,7 +64,7 @@ export function WorkoutCard({
           <span>{Math.round(workout.normalizedPowerW ?? workout.avgPowerW ?? 0)} W</span>
         ) : null}
         {tss ? (
-          <span className="font-medium text-foreground">{Math.round(tss)} TSS</span>
+          <span className="font-semibold text-foreground">{Math.round(tss)} TSS</span>
         ) : null}
       </div>
     </button>

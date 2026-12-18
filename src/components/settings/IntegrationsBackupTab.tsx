@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
+import { showToast } from "@/components/ui/toast";
 import { StravaWebhookCard } from "./StravaWebhookCard";
 import { IosShortcutCard } from "./IosShortcutCard";
 import { V1MigrationCard } from "./V1MigrationCard";
@@ -29,6 +30,7 @@ export function IntegrationsBackupTab({
 }: {
   status: IntegrationsStatus;
 }) {
+  const [syncDays, setSyncDays] = React.useState<14 | 30 | 90>(14);
   const [syncMsg, setSyncMsg] = React.useState<string | null>(null);
   const [syncing, setSyncing] = React.useState(false);
   const [apiKey, setApiKey] = React.useState("");
@@ -40,11 +42,18 @@ export function IntegrationsBackupTab({
     setSyncing(true);
     setSyncMsg(null);
     try {
-      const res = await fetch("/api/integrations/strava/sync", { method: "POST" });
+      const res = await fetch("/api/integrations/strava/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ days: syncDays }),
+      });
       const data = await res.json();
-      setSyncMsg(data.message ?? (data.ok ? "Synchro terminée." : "Erreur Strava."));
+      const msg = data.message ?? (data.ok ? "Synchro terminée." : "Erreur Strava.");
+      setSyncMsg(msg);
+      showToast(msg, data.ok ? "success" : "error");
     } catch {
       setSyncMsg("Erreur réseau lors de la synchronisation Strava.");
+      showToast("Erreur réseau Strava.", "error");
     } finally {
       setSyncing(false);
     }
@@ -132,12 +141,28 @@ export function IntegrationsBackupTab({
                     : "Définissez STRAVA_CLIENT_ID et STRAVA_CLIENT_SECRET dans .env."}
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {status.stravaConnected ? (
                 <>
+                  <div className="inline-flex rounded-lg bg-secondary p-0.5 text-xs">
+                    {([14, 30, 90] as const).map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        onClick={() => setSyncDays(d)}
+                        className={`px-2 py-1 rounded-md font-medium cursor-pointer transition-colors ${
+                          syncDays === d
+                            ? "bg-card text-foreground shadow-xs"
+                            : "text-muted-foreground"
+                        }`}
+                      >
+                        {d}j
+                      </button>
+                    ))}
+                  </div>
                   <Button variant="outline" size="sm" onClick={triggerStravaSync} disabled={syncing}>
                     <RefreshCw className={`h-3.5 w-3.5 ${syncing ? "animate-spin" : ""}`} />
-                    Synchroniser
+                    {syncing ? `Synchro ${syncDays}j...` : `Synchroniser ${syncDays}j`}
                   </Button>
                   <Button variant="ghost" size="sm" onClick={() => void disconnectStravaAction()}>
                     <Unlink className="h-3.5 w-3.5" />

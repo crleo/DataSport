@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
 import { DataSportLogo } from "./DataSportLogo";
 import { Button } from "@/components/ui/button";
+import { ToastViewport } from "@/components/ui/toast";
 
 const DESKTOP_NAV = [
   { href: "/", label: "Calendrier", icon: Calendar },
@@ -199,6 +200,7 @@ export function AppShell({
           })}
         </div>
       </nav>
+      <ToastViewport />
     </div>
   );
 }

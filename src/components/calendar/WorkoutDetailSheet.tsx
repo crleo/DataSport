@@ -1,16 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { Download, Pencil, Trash2 } from "lucide-react";
+import { Check, Download, Pencil, Trash2 } from "lucide-react";
 import type { WorkoutRow } from "@/db/schema";
 import { SPORT_LABELS } from "@/lib/schemas/settings";
 import type { StrengthSet, WorkoutAnalyticsData, WorkoutStep } from "@/lib/schemas/workout";
-import { deleteWorkoutAction } from "@/actions/workouts";
+import { completeWorkoutQuickAction, deleteWorkoutAction } from "@/actions/workouts";
 import { formatDuration, formatPace } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { showToast } from "@/components/ui/toast";
 import { WorkoutStreamChart } from "./WorkoutStreamChart";
+import { WorkoutStructureBars } from "./WorkoutStructureBars";
 
 function safeParse<T>(raw: string | null | undefined): T | null {
   if (!raw) return null;
@@ -31,6 +33,7 @@ export function WorkoutDetailSheet({
   onEdit: (w: WorkoutRow) => void;
 }) {
   const [deleting, setDeleting] = React.useState(false);
+  const [completing, setCompleting] = React.useState(false);
   if (!workout) return null;
 
   const analytics = safeParse<WorkoutAnalyticsData>(workout.analyticsJson);
@@ -43,9 +46,19 @@ export function WorkoutDetailSheet({
   async function onDelete() {
     if (!workout) return;
     setDeleting(true);
-    await deleteWorkoutAction(workout.id);
+    const res = await deleteWorkoutAction(workout.id);
     setDeleting(false);
+    showToast(res.message, res.ok ? "info" : "error");
     onClose();
+  }
+
+  async function onQuickComplete() {
+    if (!workout) return;
+    setCompleting(true);
+    const res = await completeWorkoutQuickAction(workout.id);
+    setCompleting(false);
+    showToast(res.message, res.ok ? "success" : "error");
+    if (res.ok) onClose();
   }
 
   return (
@@ -139,8 +152,11 @@ export function WorkoutDetailSheet({
         )}
 
         {steps && steps.length > 0 && (
-          <div className="space-y-1 text-xs">
+          <div className="space-y-2 text-xs">
             <p className="font-semibold">Structure prévue</p>
+            <div className="rounded-lg border border-border p-3 bg-secondary/25">
+              <WorkoutStructureBars structureJson={workout.structureJson} />
+            </div>
             <ul className="space-y-1 rounded-lg border border-border p-2.5 bg-secondary/20">
               {steps.map((s, i) =>
                 s.type === "repeat" ? (
@@ -201,7 +217,13 @@ export function WorkoutDetailSheet({
             <Trash2 className="h-3.5 w-3.5" />
             Supprimer
           </Button>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            {workout.status === "planned" && (
+              <Button size="sm" variant="secondary" onClick={onQuickComplete} disabled={completing}>
+                <Check className="h-3.5 w-3.5" />
+                {completing ? "..." : "Réalisée"}
+              </Button>
+            )}
             <Button asChild variant="outline" size="sm">
               <a href={`/api/workouts/${workout.id}/export-fit`}>
                 <Download className="h-3.5 w-3.5" />

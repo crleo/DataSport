@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/input";
 import { CoachSidebar } from "./CoachSidebar";
+import { CoachMarkdown } from "./CoachMarkdown";
 import { SuggestedWorkoutCard } from "./SuggestedWorkoutCard";
 
 const QUICK_PROMPTS = [
@@ -158,7 +159,11 @@ export function CoachChatClient({
                       : "bg-secondary/70 text-foreground border border-border"
                   }`}
                 >
-                  <p className="whitespace-pre-wrap break-words">{m.content}</p>
+                  {m.role === "assistant" ? (
+                    <CoachMarkdown content={m.content} />
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words">{m.content}</p>
+                  )}
                   {m.suggestedWorkoutJson && (
                     <SuggestedWorkoutCard workoutJson={m.suggestedWorkoutJson} />
                   )}

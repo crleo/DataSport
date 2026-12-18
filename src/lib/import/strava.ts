@@ -1,12 +1,20 @@
-import { eq } from "drizzle-orm";
+import { eq, gte } from "drizzle-orm";
 import { db } from "@/db";
 import { oauthTokens, workouts } from "@/db/schema";
+import { addDays, todayIso } from "@/lib/date";
 import { roundTo } from "@/lib/utils";
 import type { WorkoutStreamsData } from "@/lib/schemas/workout";
 import { mapRawSport, type ParsedActivity } from "./types";
 import { ingestParsedActivity, type ImportOutcome } from "./pipeline";
 
 const STRAVA_API = "https://www.strava.com/api/v3";
+
+export class StravaRateLimitError extends Error {
+  constructor(message = "Limite de requêtes API Strava (429) atteinte.") {
+    super(message);
+    this.name = "StravaRateLimitError";
+  }
+}
 
 export interface StravaWebhookSubscription {
   id: number;
@@ -157,6 +165,7 @@ async function fetchStravaStreams(
     `${STRAVA_API}/activities/${activityId}/streams?keys=${keys}&key_by_type=true`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
+  if (res.status === 429) throw new StravaRateLimitError();
   if (!res.ok) return null;
   const data = await res.json();
   const t: number[] = data?.time?.data ?? [];
@@ -179,12 +188,14 @@ async function fetchStravaStreams(
 }
 
 export async function importStravaActivityById(
-  activityId: string
+  activityId: string,
+  accessTokenOverride?: string
 ): Promise<ImportOutcome> {
-  const accessToken = await getValidStravaAccessToken();
+  const accessToken = accessTokenOverride ?? (await getValidStravaAccessToken());
   const res = await fetch(`${STRAVA_API}/activities/${activityId}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
+  if (res.status === 429) throw new StravaRateLimitError();
   if (!res.ok) {
     const msg = `Strava API erreur ${res.status} pour l'activité ${activityId}.`;
     return { ok: false, status: "error", message: msg, error: msg };
@@ -257,26 +268,130 @@ export async function handleStravaActivityUpdate(
   };
 }
 
-export async function syncRecentStravaActivities(days = 14) {
+interface StravaSummaryItem {
+  id: number;
+  sport_type?: string;
+  type?: string;
+  start_date_local?: string;
+  start_date?: string;
+  elapsed_time?: number;
+  moving_time?: number;
+}
+
+export interface StravaSyncStats {
+  days: number;
+  total: number;
+  imported: number;
+  merged: number;
+  duplicates: number;
+  remaining: number;
+  rateLimited: boolean;
+}
+
+export async function syncRecentStravaActivities(days = 14): Promise<StravaSyncStats> {
+  const safeDays = Math.min(180, Math.max(1, Math.round(days)));
   const accessToken = await getValidStravaAccessToken();
-  const after = Math.floor(Date.now() / 1000) - days * 86400;
-  const res = await fetch(
-    `${STRAVA_API}/athlete/activities?after=${after}&per_page=30`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
+  const after = Math.floor(Date.now() / 1000) - safeDays * 86400;
+
+  // Paginate full activity list (100 per page, up to 10 pages = 1000 activities)
+  const list: StravaSummaryItem[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const res = await fetch(
+      `${STRAVA_API}/athlete/activities?after=${after}&per_page=100&page=${page}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    if (res.status === 429) {
+      if (list.length === 0) throw new StravaRateLimitError();
+      break;
+    }
+    if (!res.ok) throw new Error(`Strava sync list failed (${res.status})`);
+    const batch = (await res.json()) as StravaSummaryItem[];
+    list.push(...batch);
+    if (batch.length < 100) break;
+  }
+
+  // Pre-load existing workouts to skip duplicates BEFORE calling detail/streams (protects Strava 100 req/15min quota)
+  const windowStart = addDays(todayIso(), -(safeDays + 2));
+  const existing = await db
+    .select({
+      externalId: workouts.externalId,
+      date: workouts.date,
+      sport: workouts.sport,
+      status: workouts.status,
+      durationSec: workouts.durationSec,
+    })
+    .from(workouts)
+    .where(gte(workouts.date, windowStart))
+    .all();
+
+  const existingExternalIds = new Set(
+    existing.map((w) => w.externalId).filter((id): id is string => Boolean(id))
   );
-  if (!res.ok) throw new Error(`Strava sync list failed (${res.status})`);
-  const list = (await res.json()) as Array<{ id: number }>;
 
   let imported = 0;
   let merged = 0;
   let duplicates = 0;
+  let rateLimited = false;
+  let processed = 0;
+
   for (const item of list) {
-    const out = await importStravaActivityById(String(item.id));
-    if (out.status === "imported") imported++;
-    else if (out.status === "merged") merged++;
-    else if (out.status === "duplicate") duplicates++;
+    processed++;
+    const extId = `strava:${item.id}`;
+    if (existingExternalIds.has(extId)) {
+      duplicates++;
+      continue;
+    }
+
+    const startLocal = String(item.start_date_local ?? item.start_date ?? "");
+    const itemDate = startLocal.slice(0, 10);
+    const itemSport = mapRawSport(item.sport_type ?? item.type);
+    const itemDur = Math.round(Number(item.elapsed_time || item.moving_time || 0));
+
+    const alreadyMatched = existing.some((ew) => {
+      if (ew.status !== "completed" || ew.date !== itemDate || ew.sport !== itemSport) {
+        return false;
+      }
+      if (ew.durationSec && itemDur > 0) {
+        return Math.abs(ew.durationSec - itemDur) <= Math.max(300, itemDur * 0.15);
+      }
+      return false;
+    });
+
+    if (alreadyMatched) {
+      duplicates++;
+      continue;
+    }
+
+    try {
+      const out = await importStravaActivityById(String(item.id), accessToken);
+      if (out.status === "imported") {
+        imported++;
+        existingExternalIds.add(extId);
+      } else if (out.status === "merged") {
+        merged++;
+        existingExternalIds.add(extId);
+      } else if (out.status === "duplicate") {
+        duplicates++;
+      }
+    } catch (err) {
+      if (err instanceof StravaRateLimitError) {
+        rateLimited = true;
+        processed--; // current item was not processed
+        break;
+      }
+      throw err;
+    }
   }
-  return { total: list.length, imported, merged, duplicates };
+
+  return {
+    days: safeDays,
+    total: list.length,
+    imported,
+    merged,
+    duplicates,
+    remaining: Math.max(0, list.length - processed),
+    rateLimited,
+  };
 }
 
 /** Lists the active Strava push_subscription (Strava allows at most 1 per app). */

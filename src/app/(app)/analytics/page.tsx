@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { RingGauge } from "@/components/ui/ring-gauge";
 import { PmcChart } from "@/components/analytics/PmcChart";
+import { WeeklyComparisonCard } from "@/components/analytics/WeeklyComparisonCard";
 import { VolumeChart } from "@/components/analytics/VolumeChart";
 import { ZoneDistributionCard } from "@/components/analytics/ZoneDistributionCard";
 import { DecouplingCard } from "@/components/analytics/DecouplingCard";
@@ -78,6 +79,8 @@ export default async function AnalyticsPage({
           />
         </CardContent>
       </Card>
+
+      <WeeklyComparisonCard buckets={data.weeklyVolume} />
 
       <PmcChart
         series={data.pmc.series}
