@@ -2,8 +2,38 @@ import { Decoder, Stream } from "@garmin/fitsdk";
 import { gunzipSync, unzipSync } from "fflate";
 import { formatIsoDate } from "@/lib/date";
 import { roundTo } from "@/lib/utils";
+import type { SportType } from "@/lib/schemas/settings";
 import type { WorkoutStreamsData } from "@/lib/schemas/workout";
 import { mapRawSport, type ParsedActivity } from "./types";
+
+function defaultTitleForSport(sport: SportType, dateStr: string): string {
+  const labels: Record<SportType, string> = {
+    run: "Sortie Course à pied",
+    bike: "Sortie Vélo",
+    swim: "Séance Natation",
+    strength: "Séance Musculation",
+    mobility: "Séance Mobilité",
+    other: "Séance Sport",
+  };
+  return `${labels[sport]} (${dateStr})`;
+}
+
+function isUsableFilenameTitle(name: string | undefined): name is string {
+  if (!name) return false;
+  const clean = name.trim();
+  if (!clean) return false;
+  const lower = clean.toLowerCase();
+  if (
+    lower === "coros-activity" ||
+    lower === "activity" ||
+    lower === "workout" ||
+    lower === "file" ||
+    /^\d{6,}$/.test(clean)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 export interface UnpackedFile {
   filename: string;
@@ -70,6 +100,8 @@ export function parseFitBuffer(
 
   const sessions = (messages?.sessionMesgs ?? []) as Array<Record<string, unknown>>;
   const records = (messages?.recordMesgs ?? []) as Array<Record<string, unknown>>;
+  const workoutMesgs = (messages?.workoutMesgs ?? []) as Array<Record<string, unknown>>;
+  const sportMesgs = (messages?.sportMesgs ?? []) as Array<Record<string, unknown>>;
 
   if (sessions.length === 0 && records.length === 0) {
     throw new Error("Aucune donnée de séance exploitable dans ce fichier FIT.");
@@ -199,14 +231,24 @@ export function parseFitBuffer(
   const streams: WorkoutStreamsData | null =
     t.length > 1 ? { t, hr, power, speed, pace, elev, cadence } : null;
 
+  const dateStr = formatIsoDate(startDateObj);
+  const embeddedTitle = [
+    workoutMesgs[0]?.wktName,
+    session.sportProfileName,
+    sportMesgs[0]?.name,
+  ].find((v): v is string => typeof v === "string" && v.trim().length > 0);
+
+  const resolvedTitle = embeddedTitle
+    ? embeddedTitle.trim()
+    : isUsableFilenameTitle(fallbackTitle)
+      ? fallbackTitle.trim()
+      : defaultTitleForSport(sport, dateStr);
+
   return {
     sport,
-    date: formatIsoDate(startDateObj),
+    date: dateStr,
     startedAt: startDateObj.toISOString(),
-    title:
-      typeof session.sportProfileName === "string" && session.sportProfileName.trim()
-        ? session.sportProfileName.trim()
-        : fallbackTitle,
+    title: resolvedTitle,
     durationSec,
     movingDurationSec,
     distanceM,

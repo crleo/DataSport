@@ -38,7 +38,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   try {
     const contentType = request.headers.get("content-type") ?? "";
-    let filename = "coros-activity.fit";
+    const { searchParams } = new URL(request.url);
+    const headerTitle =
+      searchParams.get("title") ??
+      request.headers.get("x-workout-title") ??
+      undefined;
+    let filename =
+      searchParams.get("filename") ??
+      request.headers.get("x-filename") ??
+      "activity.fit";
     let bytes: Uint8Array;
 
     if (contentType.includes("multipart/form-data")) {
@@ -62,14 +70,25 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
           { status: 400 }
         );
       }
-      filename = file.name || filename;
+      const formTitle = formData.get("title");
+      filename =
+        typeof formTitle === "string" && formTitle.trim()
+          ? `${formTitle.trim()}.fit`
+          : file.name || filename;
       bytes = new Uint8Array(await file.arrayBuffer());
     } else {
-      const { searchParams } = new URL(request.url);
-      filename =
-        searchParams.get("filename") ??
-        request.headers.get("x-filename") ??
-        filename;
+      const disp = request.headers.get("content-disposition") ?? "";
+      const dispMatch = disp.match(/filename\*?=(?:UTF-8'')?"?([^";\r\n]+)"?/i);
+      if (dispMatch?.[1]) {
+        try {
+          filename = decodeURIComponent(dispMatch[1]);
+        } catch {
+          filename = dispMatch[1];
+        }
+      }
+      if (headerTitle?.trim()) {
+        filename = `${headerTitle.trim()}.fit`;
+      }
       bytes = new Uint8Array(await request.arrayBuffer());
     }
 
