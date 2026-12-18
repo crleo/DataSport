@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { WeeklyTargetRow, WorkoutRow } from "@/db/schema";
 import { getAllCatalogRaces, searchLocalRaceCatalog } from "@/lib/race/race-catalog";
 import { computeWeeklyMatchSuggestions } from "@/lib/calendar/weekly-matching";
+import {
+  adaptWeekLocally,
+  generateLocalTrainingPlan,
+} from "@/lib/training/local-plan-engine";
 
 function makeTarget(overrides: Partial<WeeklyTargetRow> = {}): WeeklyTargetRow {
   return {
@@ -70,10 +74,10 @@ function makeWorkout(overrides: Partial<WorkoutRow> = {}): WorkoutRow {
 }
 
 describe("race catalog search", () => {
-  it("rolls catalog dates forward so every race is >= refToday", () => {
+  it("contains 120+ races and rolls dates forward >= refToday", () => {
     const refToday = "2026-06-15";
     const all = getAllCatalogRaces(refToday);
-    expect(all.length).toBeGreaterThanOrEqual(30);
+    expect(all.length).toBeGreaterThanOrEqual(120);
     for (const r of all) {
       expect(r.date >= refToday).toBe(true);
     }
@@ -127,5 +131,65 @@ describe("weekly flexible target matching", () => {
 
     const suggestions = computeWeeklyMatchSuggestions([t1, t2], [w1, w2, wPlanned]);
     expect(suggestions).toHaveLength(0);
+  });
+});
+
+describe("local physiological plan & weekly adaptation engine", () => {
+  const phys = {
+    runLt1PaceSec: 300,
+    runLt2PaceSec: 245,
+    bikeLt1Watts: 200,
+    bikeLt2Watts: 265,
+    swimCssSec100m: 105,
+  };
+
+  it("generates periodized blocks and 3-zone structured flexible sessions without API", () => {
+    const draft = generateLocalTrainingPlan(
+      {
+        raceName: "Semi-Marathon d'Annecy",
+        sport: "run",
+        goalDate: "2026-08-30",
+        distanceKm: 21.1,
+        elevationGainM: 60,
+        location: "Annecy",
+        sessionsPerWeek: 4,
+        maxHoursPerWeek: 6,
+        includeStrength: true,
+        includeCrossTraining: false,
+        isFlexible: true,
+      },
+      phys,
+      "2026-06-15"
+    );
+
+    expect(draft.blocks.length).toBeGreaterThanOrEqual(3);
+    expect(draft.blocks.some((b) => b.phase === "taper")).toBe(true);
+    expect(draft.sessions.length).toBeGreaterThanOrEqual(20);
+    expect(draft.sessions.every((s) => s.structure && s.structure.length > 0)).toBe(true);
+    expect(draft.summary).toContain("5:00/km");
+  });
+
+  it("adapts pending weekly sessions locally across busy, fatigue, cross_train, and more_time presets", () => {
+    const pending = [
+      { sport: "run" as const, title: "Seuil 3x10'", plannedDurationMin: 60, plannedTss: 65 },
+      { sport: "run" as const, title: "Sortie longue", plannedDurationMin: 90, plannedTss: 85 },
+      { sport: "run" as const, title: "Footing EF", plannedDurationMin: 45, plannedTss: 34 },
+    ];
+
+    const busy = adaptWeekLocally({ preset: "busy", pendingTargets: pending });
+    expect(busy.sessions).toHaveLength(2);
+
+    const fatigue = adaptWeekLocally({ preset: "fatigue", pendingTargets: pending });
+    expect(
+      fatigue.sessions.every((s) =>
+        s.structure?.every((st) => st.type !== "repeat" && st.targetZone === "Z1")
+      )
+    ).toBe(true);
+
+    const cross = adaptWeekLocally({ preset: "cross_train", pendingTargets: pending });
+    expect(cross.sessions.some((s) => s.sport === "bike")).toBe(true);
+
+    const more = adaptWeekLocally({ preset: "more_time", pendingTargets: pending });
+    expect(more.sessions).toHaveLength(4);
   });
 });

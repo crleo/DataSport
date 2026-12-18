@@ -55,6 +55,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const profiles = (await db.select().from(athleteProfile).all()).map((p) => ({
     ...p,
     geminiApiKeyOverride: null,
+    openaiApiKeyOverride: null,
   }));
 
   const payload = {

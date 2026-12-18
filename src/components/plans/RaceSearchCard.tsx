@@ -59,7 +59,7 @@ export function RaceSearchCard({
 
   async function runWebSearch() {
     if (query.trim().length < 2) {
-      setWebNote("Saisis au moins 2 caractères pour lancer la recherche web IA.");
+      setWebNote("Saisis au moins 2 caractères pour lancer la recherche web.");
       return;
     }
     setSearchingWeb(true);
@@ -75,10 +75,11 @@ export function RaceSearchCard({
         setWebNote(json.message ?? "Recherche web indisponible.");
       } else {
         const onlyWeb = (json.races as RaceCatalogItem[]).filter((r) => r.source === "web");
+        const sources = Array.isArray(json.sourcesUsed) ? (json.sourcesUsed as string[]) : [];
         setWebRaces(onlyWeb);
         setWebNote(
           onlyWeb.length > 0
-            ? `${onlyWeb.length} course(s) trouvée(s) en ligne.`
+            ? `${onlyWeb.length} course(s) trouvée(s) en ligne${sources.length ? ` (${sources.join(", ")})` : ""}.`
             : "Aucune nouvelle course trouvée en ligne pour cette requête."
         );
       }
@@ -139,7 +140,7 @@ export function RaceSearchCard({
             className="shrink-0"
           >
             <Globe className="h-3.5 w-3.5 text-[#e2cc8c]" />
-            {searchingWeb ? "Recherche..." : "Recherche web IA"}
+            {searchingWeb ? "Recherche..." : "Recherche web"}
           </Button>
         </div>
 
@@ -165,7 +166,7 @@ export function RaceSearchCard({
 
         {visibleRaces.length === 0 ? (
           <p className="py-3 text-center text-muted-foreground">
-            Aucune course locale — lance <strong>Recherche web IA</strong> ou saisis ta course ci-dessous.
+            Aucune course dans le catalogue — clique sur <strong>Recherche web</strong> ou saisis ta course ci-dessous.
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,25 +1,21 @@
 "use client";
 
 import * as React from "react";
-import { Download, RefreshCw, Unlink, Link2, Sparkles } from "lucide-react";
-import { disconnectStravaAction, saveGeminiSettingsAction } from "@/actions/settings";
+import { Download, RefreshCw, Unlink, Link2 } from "lucide-react";
+import { disconnectStravaAction } from "@/actions/settings";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/select";
 import { showToast } from "@/components/ui/toast";
+import { AiProviderSettingsCard, type AiSettingsStatus } from "./AiProviderSettingsCard";
 import { StravaWebhookCard } from "./StravaWebhookCard";
 import { IosShortcutCard } from "./IosShortcutCard";
 import { V1MigrationCard } from "./V1MigrationCard";
 
-interface IntegrationsStatus {
+interface IntegrationsStatus extends AiSettingsStatus {
   stravaConfigured: boolean;
   stravaConnected: boolean;
   stravaAthleteId: string | null;
-  geminiConfigured: boolean;
-  geminiKeySource: "settings" | "env" | "none";
-  geminiModel: string;
   importKeyConfigured: boolean;
   appBaseUrl: string;
   stravaWebhookCallbackUrl: string;
@@ -33,10 +29,6 @@ export function IntegrationsBackupTab({
   const [syncDays, setSyncDays] = React.useState<14 | 30 | 90>(14);
   const [syncMsg, setSyncMsg] = React.useState<string | null>(null);
   const [syncing, setSyncing] = React.useState(false);
-  const [apiKey, setApiKey] = React.useState("");
-  const [model, setModel] = React.useState(status.geminiModel);
-  const [geminiMsg, setGeminiMsg] = React.useState<string | null>(null);
-  const [savingGemini, setSavingGemini] = React.useState(false);
 
   async function triggerStravaSync() {
     setSyncing(true);
@@ -59,71 +51,9 @@ export function IntegrationsBackupTab({
     }
   }
 
-  async function onSaveGemini(e: React.FormEvent) {
-    e.preventDefault();
-    setSavingGemini(true);
-    setGeminiMsg(null);
-    const res = await saveGeminiSettingsAction({
-      apiKey: apiKey.trim() || undefined,
-      model,
-    });
-    setGeminiMsg(res.message);
-    if (res.ok) setApiKey("");
-    setSavingGemini(false);
-  }
-
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-          <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4" />
-            <CardTitle>Gemini API</CardTitle>
-          </div>
-          <Badge variant={status.geminiConfigured ? "success" : "warning"}>
-            {status.geminiKeySource === "settings"
-              ? "Clé active (Réglages)"
-              : status.geminiKeySource === "env"
-                ? "Clé active (.env)"
-                : "Clé manquante"}
-          </Badge>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={onSaveGemini} className="space-y-3 text-xs">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <Label>Modèle Free Tier (fallback 429 auto → 3.5-flash-lite)</Label>
-                <NativeSelect value={model} onChange={(e) => setModel(e.target.value)}>
-                  <option value="gemini-3.8-flash">gemini-3.8-flash (recommandé — texte + vision)</option>
-                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (rapide — haut quota)</option>
-                  <option value="gemini-3.6-flash">gemini-3.6-flash</option>
-                </NativeSelect>
-              </div>
-              <div className="space-y-1">
-                <Label>Surcharger la clé API Gemini (optionnel)</Label>
-                <Input
-                  type="password"
-                  placeholder="Laisser vide pour garder la clé active"
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="flex items-center justify-between gap-2">
-              {geminiMsg ? (
-                <span className="text-emerald-400 font-medium">{geminiMsg}</span>
-              ) : (
-                <span className="text-muted-foreground">
-                  Jamais incluse dans les exports JSON.
-                </span>
-              )}
-              <Button type="submit" size="sm" disabled={savingGemini}>
-                {savingGemini ? "..." : "Enregistrer Gemini"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+      <AiProviderSettingsCard status={status} />
 
       <Card>
         <CardHeader>

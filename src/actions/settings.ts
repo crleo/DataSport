@@ -180,23 +180,21 @@ export async function disconnectStravaAction(): Promise<ActionResult> {
   return { ok: true, message: "Strava déconnecté." };
 }
 
-const FREE_TIER_MODELS = [
-  "gemini-3.8-flash",
-  "gemini-3.5-flash-lite",
-  "gemini-3.6-flash",
-] as const;
+const MODEL_ID_REGEX = /^[a-zA-Z0-9._:/-]{2,100}$/;
 
 export async function saveGeminiSettingsAction(input: {
   apiKey?: string;
   clearApiKey?: boolean;
   model: string;
 }): Promise<ActionResult> {
-  if (!FREE_TIER_MODELS.includes(input.model as (typeof FREE_TIER_MODELS)[number])) {
-    return { ok: false, message: "Modèle Gemini Free Tier non reconnu." };
+  const model = input.model.trim();
+  if (!MODEL_ID_REGEX.test(model)) {
+    return { ok: false, message: "Identifiant de modèle Gemini invalide." };
   }
   await getOrCreateProfile();
   const patch: Partial<typeof athleteProfile.$inferInsert> = {
-    geminiModelOverride: input.model,
+    aiProvider: "gemini",
+    geminiModelOverride: model,
     updatedAt: new Date().toISOString(),
   };
   if (input.clearApiKey) {
@@ -214,5 +212,66 @@ export async function saveGeminiSettingsAction(input: {
   revalidatePath("/settings");
   revalidatePath("/coach");
   revalidatePath("/nutrition");
+  revalidatePath("/plans");
   return { ok: true, message: "Configuration Gemini enregistrée." };
+}
+
+export async function saveAiProviderSettingsAction(input: {
+  aiProvider: "gemini" | "openai_compat";
+  geminiModel?: string;
+  geminiApiKey?: string;
+  clearGeminiApiKey?: boolean;
+  openaiBaseUrl?: string;
+  openaiModel?: string;
+  openaiApiKey?: string;
+  clearOpenaiApiKey?: boolean;
+}): Promise<ActionResult> {
+  if (input.aiProvider !== "gemini" && input.aiProvider !== "openai_compat") {
+    return { ok: false, message: "Fournisseur IA inconnu." };
+  }
+
+  const gModel = input.geminiModel?.trim();
+  if (gModel && !MODEL_ID_REGEX.test(gModel)) {
+    return { ok: false, message: "Identifiant de modèle Gemini invalide." };
+  }
+  const oModel = input.openaiModel?.trim();
+  if (oModel && !MODEL_ID_REGEX.test(oModel)) {
+    return { ok: false, message: "Identifiant de modèle OpenAI-compatible invalide." };
+  }
+  const oBaseUrl = input.openaiBaseUrl?.trim().replace(/\/+$/, "");
+  if (oBaseUrl && !/^https?:\/\/.+/i.test(oBaseUrl)) {
+    return { ok: false, message: "URL de base invalide (doit commencer par http:// ou https://)." };
+  }
+
+  await getOrCreateProfile();
+  const patch: Partial<typeof athleteProfile.$inferInsert> = {
+    aiProvider: input.aiProvider,
+    updatedAt: new Date().toISOString(),
+  };
+  if (gModel) patch.geminiModelOverride = gModel;
+  if (input.clearGeminiApiKey) patch.geminiApiKeyOverride = null;
+  else if (input.geminiApiKey?.trim()) patch.geminiApiKeyOverride = input.geminiApiKey.trim();
+
+  if (oBaseUrl) patch.openaiBaseUrl = oBaseUrl;
+  if (oModel) patch.openaiModel = oModel;
+  if (input.clearOpenaiApiKey) patch.openaiApiKeyOverride = null;
+  else if (input.openaiApiKey?.trim()) patch.openaiApiKeyOverride = input.openaiApiKey.trim();
+
+  await db
+    .update(athleteProfile)
+    .set(patch)
+    .where(eq(athleteProfile.id, 1))
+    .run();
+
+  revalidatePath("/settings");
+  revalidatePath("/coach");
+  revalidatePath("/nutrition");
+  revalidatePath("/plans");
+  return {
+    ok: true,
+    message:
+      input.aiProvider === "openai_compat"
+        ? "Connecteur OpenAI-compatible enregistré."
+        : "Configuration Gemini enregistrée.",
+  };
 }

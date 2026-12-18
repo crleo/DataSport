@@ -37,7 +37,7 @@ export function PlansStudioClient({
           )}
         >
           <Sparkles className="h-3.5 w-3.5 text-[#e2cc8c]" />
-          Générer avec Gemini
+          Générer un plan
         </button>
         <button
           type="button"

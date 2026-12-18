@@ -49,9 +49,15 @@ export const athleteProfile = sqliteTable("athlete_profile", {
   goalSport: text("goal_sport", {
     enum: ["run", "bike", "swim", "strength", "mobility", "other"],
   }),
-  // Surcharge optionnelle Gemini Free Tier (jamais exportée dans les backups JSON)
+  // Surcharge optionnelle IA (jamais exportée dans les backups JSON)
+  aiProvider: text("ai_provider", { enum: ["gemini", "openai_compat"] })
+    .notNull()
+    .default("gemini"),
   geminiApiKeyOverride: text("gemini_api_key_override"),
   geminiModelOverride: text("gemini_model_override"),
+  openaiBaseUrl: text("openai_base_url"),
+  openaiApiKeyOverride: text("openai_api_key_override"),
+  openaiModel: text("openai_model"),
   updatedAt: text("updated_at")
     .notNull()
     .default(sql`CURRENT_TIMESTAMP`),

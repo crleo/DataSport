@@ -41,8 +41,12 @@ const profile: AthleteProfileRow = {
   goalName: null,
   goalDate: null,
   goalSport: null,
+  aiProvider: "gemini",
   geminiApiKeyOverride: null,
   geminiModelOverride: null,
+  openaiBaseUrl: null,
+  openaiApiKeyOverride: null,
+  openaiModel: null,
   updatedAt: "2026-01-01T00:00:00Z",
 };
 

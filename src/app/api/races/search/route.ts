@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { searchLocalRaceCatalog, type RaceCategory } from "@/lib/race/race-catalog";
-import { searchRacesWithGemini } from "@/lib/ai/plan-generator";
+import { searchRacesWebFree } from "@/lib/race/web-race-search";
 import type { SportType } from "@/lib/schemas/settings";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export async function GET(request: Request): Promise<NextResponse> {
   const sport = (searchParams.get("sport") ?? "all") as SportType | "all";
   const category = (searchParams.get("category") ?? "all") as RaceCategory | "all";
 
-  const races = searchLocalRaceCatalog({ query, sport, category, limit: 24 });
+  const races = searchLocalRaceCatalog({ query, sport, category, limit: 30 });
   return NextResponse.json({ ok: true, races });
 }
 
@@ -20,19 +20,22 @@ export async function POST(request: Request): Promise<NextResponse> {
     const body = (await request.json()) as {
       query?: string;
       sport?: SportType | "all";
+      category?: RaceCategory | "all";
       includeWeb?: boolean;
     };
     const query = (body.query ?? "").trim();
     const sport = body.sport ?? "all";
+    const category = body.category ?? "all";
 
-    const local = searchLocalRaceCatalog({ query, sport, limit: 12 });
+    const local = searchLocalRaceCatalog({ query, sport, category, limit: 20 });
     if (!body.includeWeb || query.length < 2) {
-      return NextResponse.json({ ok: true, races: local, webUsed: false });
+      return NextResponse.json({ ok: true, races: local, webUsed: false, sourcesUsed: [] });
     }
 
-    const { races: webRaces, modelUsed } = await searchRacesWithGemini({
+    const { races: webRaces, sourcesUsed } = await searchRacesWebFree({
       query,
       sport,
+      category,
     });
 
     const seen = new Set(
@@ -51,7 +54,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       ok: true,
       races: merged,
       webUsed: true,
-      modelUsed,
+      sourcesUsed,
     });
   } catch (err) {
     const message =

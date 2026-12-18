@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles } from "lucide-react";
+import { Cpu, Sparkles } from "lucide-react";
 import type { GeneratedPlanDraft } from "@/lib/ai/plan-generator";
 import type { RaceCatalogItem } from "@/lib/race/race-catalog";
 import { SPORT_LABELS, SPORT_VALUES, type SportType } from "@/lib/schemas/settings";
 import { saveGeneratedPlanDraftAction } from "@/actions/plans";
 import { addDays, todayIso } from "@/lib/date";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
@@ -20,6 +21,7 @@ export function PlanAiGeneratorCard({
   selectedRace: RaceCatalogItem | null;
 }) {
   const router = useRouter();
+  const [engine, setEngine] = React.useState<"local" | "ai">("local");
   const [form, setForm] = React.useState({
     raceName: "",
     sport: "run" as SportType,
@@ -61,7 +63,7 @@ export function PlanAiGeneratorCard({
   async function generatePlan(e?: React.FormEvent) {
     e?.preventDefault();
     if (!form.raceName.trim()) {
-      setError("Indique une course ou sélectionne-la dans le moteur ci-dessus.");
+      setError("Indique une course ou sélectionne-la ci-dessus.");
       return;
     }
     setGenerating(true);
@@ -71,6 +73,7 @@ export function PlanAiGeneratorCard({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          engine,
           raceName: form.raceName.trim(),
           sport: form.sport,
           goalDate: form.goalDate,
@@ -93,7 +96,7 @@ export function PlanAiGeneratorCard({
         setModelUsed(json.modelUsed ?? null);
       }
     } catch {
-      setError("Erreur réseau lors de l'appel Gemini.");
+      setError("Erreur réseau lors de la génération.");
     } finally {
       setGenerating(false);
     }
@@ -103,15 +106,9 @@ export function PlanAiGeneratorCard({
     if (!draft) return;
     setSaving(true);
     setError(null);
-    const res = await saveGeneratedPlanDraftAction({
-      ...draft,
-      setAsPrimaryGoal: form.setAsPrimaryGoal,
-    });
+    const res = await saveGeneratedPlanDraftAction({ ...draft, setAsPrimaryGoal: form.setAsPrimaryGoal });
     setSaving(false);
-    if (!res.ok) {
-      setError(res.message);
-      return;
-    }
+    if (!res.ok) return setError(res.message);
     setDraft(null);
     if (res.id) {
       router.push(`/plans?id=${res.id}`);
@@ -122,29 +119,50 @@ export function PlanAiGeneratorCard({
   return (
     <Card>
       <CardHeader className="pb-2.5">
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <Sparkles className="h-4 w-4 text-[#e2cc8c]" />
-          Générer une structure d&apos;entraînement avec Gemini
-        </CardTitle>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-sm">
+            {engine === "local" ? (
+              <Cpu className="h-4 w-4 text-primary" />
+            ) : (
+              <Sparkles className="h-4 w-4 text-[#e2cc8c]" />
+            )}
+            Générateur de plan structuré
+          </CardTitle>
+          <div className="inline-flex rounded-md border border-border bg-secondary/40 p-0.5 text-[11px]">
+            <button
+              type="button"
+              onClick={() => setEngine("local")}
+              className={cn(
+                "rounded px-2.5 py-1 transition-colors cursor-pointer",
+                engine === "local" ? "bg-card text-foreground font-medium" : "text-muted-foreground"
+              )}
+            >
+              Moteur local (instantané)
+            </button>
+            <button
+              type="button"
+              onClick={() => setEngine("ai")}
+              className={cn(
+                "rounded px-2.5 py-1 transition-colors cursor-pointer",
+                engine === "ai" ? "bg-card text-foreground font-medium" : "text-muted-foreground"
+              )}
+            >
+              IA (Gemini / OpenAI)
+            </button>
+          </div>
+        </div>
       </CardHeader>
+
       <CardContent className="space-y-4 text-xs">
         <form onSubmit={generatePlan} className="space-y-3">
           <div className="grid gap-2.5 sm:grid-cols-12">
             <div className="sm:col-span-5 space-y-1">
               <Label>Course cible</Label>
-              <Input
-                value={form.raceName}
-                onChange={(e) => setField("raceName", e.target.value)}
-                placeholder="ex. Semi-Marathon d'Annecy"
-                required
-              />
+              <Input value={form.raceName} onChange={(e) => setField("raceName", e.target.value)} placeholder="ex. Semi-Marathon d'Annecy" required />
             </div>
             <div className="sm:col-span-3 space-y-1">
               <Label>Discipline</Label>
-              <NativeSelect
-                value={form.sport}
-                onChange={(e) => setField("sport", e.target.value as SportType)}
-              >
+              <NativeSelect value={form.sport} onChange={(e) => setField("sport", e.target.value as SportType)}>
                 {SPORT_VALUES.map((s) => (
                   <option key={s} value={s}>{SPORT_LABELS[s]}</option>
                 ))}
@@ -200,8 +218,12 @@ export function PlanAiGeneratorCard({
 
           <div className="flex flex-wrap items-center gap-2">
             <Button type="submit" size="sm" disabled={generating}>
-              <Sparkles className="h-3.5 w-3.5" />
-              {generating ? "Génération en cours..." : "Suggérer un plan (Gemini)"}
+              {engine === "local" ? <Cpu className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+              {generating
+                ? "Génération..."
+                : engine === "local"
+                  ? "Générer le plan (Local)"
+                  : "Suggérer un plan (IA)"}
             </Button>
             {error && <span className="text-destructive">{error}</span>}
           </div>

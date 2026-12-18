@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { generateTrainingPlanWithGemini } from "@/lib/ai/plan-generator";
+import { getOrCreateProfile } from "@/db/queries/settings";
+import { generateTrainingPlanWithAi } from "@/lib/ai/plan-generator";
+import { generateLocalTrainingPlan } from "@/lib/training/local-plan-engine";
 import { SPORT_VALUES } from "@/lib/schemas/settings";
 
 const bodySchema = z.object({
+  engine: z.enum(["local", "ai"]).default("local"),
   raceName: z.string().min(2).max(140),
   sport: z.enum(SPORT_VALUES),
   goalDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -29,7 +32,23 @@ export async function POST(req: Request) {
       );
     }
 
-    const { draft, modelUsed } = await generateTrainingPlanWithGemini(parsed.data);
+    if (parsed.data.engine === "local") {
+      const profile = await getOrCreateProfile();
+      const draft = generateLocalTrainingPlan(parsed.data, {
+        runLt1PaceSec: profile.runLt1PaceSec,
+        runLt2PaceSec: profile.runLt2PaceSec,
+        bikeLt1Watts: profile.bikeLt1Watts,
+        bikeLt2Watts: profile.bikeLt2Watts,
+        swimCssSec100m: profile.swimCssSec100m,
+      });
+      return NextResponse.json({
+        ok: true,
+        draft,
+        modelUsed: "Moteur local (3 zones)",
+      });
+    }
+
+    const { draft, modelUsed } = await generateTrainingPlanWithAi(parsed.data);
     return NextResponse.json({ ok: true, draft, modelUsed });
   } catch (err) {
     const message =

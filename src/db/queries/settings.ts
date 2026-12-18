@@ -57,6 +57,21 @@ export async function getIntegrationsStatus() {
   const hasEnvKey = Boolean(process.env.GEMINI_API_KEY?.trim());
   const hasDbKey = Boolean(profile.geminiApiKeyOverride?.trim());
 
+  const openaiBaseUrl =
+    profile.openaiBaseUrl?.trim() ||
+    process.env.OPENAI_BASE_URL?.trim() ||
+    "https://api.groq.com/openai/v1";
+  const openaiModel =
+    profile.openaiModel?.trim() ||
+    process.env.OPENAI_MODEL?.trim() ||
+    "llama-3.3-70b-versatile";
+  const hasOpenaiKey = Boolean(
+    profile.openaiApiKeyOverride?.trim() || process.env.OPENAI_API_KEY?.trim()
+  );
+  const isLocalOllama = /localhost|127\.0\.0\.1|host\.docker\.internal|ollama/i.test(
+    openaiBaseUrl
+  );
+
   return {
     stravaConfigured: Boolean(
       process.env.STRAVA_CLIENT_ID && process.env.STRAVA_CLIENT_SECRET
@@ -64,12 +79,20 @@ export async function getIntegrationsStatus() {
     stravaConnected: Boolean(strava),
     stravaAthleteId: strava?.athleteExternalId ?? null,
     stravaExpiresAt: strava?.expiresAt ?? null,
+    aiProvider: (profile.aiProvider ?? "gemini") as "gemini" | "openai_compat",
     geminiConfigured: hasEnvKey || hasDbKey,
-    geminiKeySource: hasDbKey ? ("settings" as const) : hasEnvKey ? ("env" as const) : ("none" as const),
+    geminiKeySource: hasDbKey
+      ? ("settings" as const)
+      : hasEnvKey
+        ? ("env" as const)
+        : ("none" as const),
     geminiModel:
       profile.geminiModelOverride?.trim() ||
       process.env.GEMINI_MODEL?.trim() ||
-      "gemini-3.8-flash",
+      "gemini-2.5-flash",
+    openaiBaseUrl,
+    openaiModel,
+    openaiConfigured: hasOpenaiKey || isLocalOllama,
     importKeyConfigured: Boolean(process.env.IMPORT_API_KEY),
     appBaseUrl: process.env.APP_BASE_URL ?? "http://localhost:3000",
     stravaWebhookCallbackUrl:
