@@ -18,7 +18,8 @@ function isPublicPath(pathname: string): boolean {
     pathname === "/favicon.ico" ||
     pathname === "/icon.svg" ||
     pathname === "/apple-icon.png" ||
-    pathname === "/apple-touch-icon.png"
+    pathname === "/apple-touch-icon.png" ||
+    pathname === "/apple-touch-icon-precomposed.png"
   ) {
     return true;
   }
@@ -55,5 +56,7 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|icons/|apple-touch-icon|icon\\.svg).*)",
+  ],
 };

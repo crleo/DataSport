@@ -6,11 +6,11 @@ export const metadata: Metadata = {
   description: "Suivi endurance, nutrition DEJ, plans de course et Coach IA.",
   icons: {
     icon: [
-      { url: "/icons/icon-192.png?v=3", sizes: "192x192", type: "image/png" },
+      { url: "/icons/datasport-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon.svg", type: "image/svg+xml" },
     ],
     apple: [
-      { url: "/icons/apple-touch-icon.png?v=3", sizes: "180x180", type: "image/png" },
+      { url: "/icons/datasport-ios-180.png", sizes: "180x180", type: "image/png" },
     ],
   },
   appleWebApp: {
