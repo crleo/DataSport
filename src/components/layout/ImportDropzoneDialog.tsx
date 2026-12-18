@@ -59,9 +59,9 @@ export function ImportDropzoneDialog() {
           variant="ghost"
           size="sm"
           aria-label="Importer séance"
-          className="h-8 w-8 p-0 justify-center md:h-8 md:w-full md:px-3 md:justify-start md:border md:border-border md:bg-transparent md:hover:bg-secondary"
+          className="h-9 w-9 p-0 justify-center rounded-lg md:h-8 md:w-full md:px-3 md:justify-start md:border md:border-border md:bg-transparent md:hover:bg-secondary"
         >
-          <Upload className="h-4 w-4 shrink-0" />
+          <Upload className="h-[18px] w-[18px] md:h-4 md:w-4 shrink-0" />
           <span className="hidden md:inline">Importer séance</span>
         </Button>
       </DialogTrigger>

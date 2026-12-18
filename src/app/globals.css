@@ -79,11 +79,9 @@
   * {
     @apply border-border;
   }
-  html,
-  body {
-    overflow-x: clip;
-    max-width: 100%;
+  html {
     -webkit-text-size-adjust: 100%;
+    background-color: var(--background);
   }
   body {
     @apply bg-background text-foreground antialiased selection:bg-foreground/15;
@@ -94,6 +92,27 @@
   a,
   [role="button"] {
     touch-action: manipulation;
+  }
+}
+
+/* Native iPhone / Dynamic Island safe-area chrome */
+.mobile-top-bar {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.mobile-bottom-bar {
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
+}
+
+.mobile-main-shell {
+  padding-top: calc(3.25rem + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(5.25rem + max(12px, env(safe-area-inset-bottom, 0px)));
+}
+
+@media (min-width: 768px) {
+  .mobile-main-shell {
+    padding-top: 0;
+    padding-bottom: 2rem;
   }
 }
 

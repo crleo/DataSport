@@ -118,25 +118,25 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Mobile Top Header (safe-area aware, no heavy backdrop-blur lag) */}
-      <header className="md:hidden sticky top-0 z-30 w-full border-b border-border bg-card pt-[env(safe-area-inset-top)]">
-        <div className="flex items-center justify-between h-12 px-3">
+      {/* Mobile Top Header (fixed, Dynamic Island safe-area aware) */}
+      <header className="md:hidden fixed top-0 left-0 right-0 z-40 w-full border-b border-border bg-card mobile-top-bar transform-gpu">
+        <div className="flex items-center justify-between h-[52px] px-3.5">
           <Link
             href="/"
             prefetch
             className="flex items-center gap-2 font-bold text-xs uppercase tracking-widest min-w-0"
           >
-            <DataSportLogo size={24} />
+            <DataSportLogo size={26} />
             <span className="truncate">DataSport</span>
           </Link>
           <div className="flex items-center gap-1 shrink-0">
             {importTrigger ?? (
               <Link
                 href="/?import=1"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-secondary"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-secondary"
                 aria-label="Importer"
               >
-                <Upload className="h-4 w-4" />
+                <Upload className="h-[18px] w-[18px]" />
               </Link>
             )}
             <ThemeToggle />
@@ -147,52 +147,57 @@ export function AppShell({
                 if (!pathname.startsWith("/settings")) setPendingHref("/settings");
               }}
               className={cn(
-                "inline-flex h-8 w-8 items-center justify-center rounded-md hover:bg-secondary",
+                "inline-flex h-9 w-9 items-center justify-center rounded-lg hover:bg-secondary",
                 isRouteActive(pendingHref ?? pathname, "/settings")
                   ? "text-foreground bg-secondary"
                   : "text-muted-foreground"
               )}
               aria-label="Réglages"
             >
-              <Settings className="h-4 w-4" />
+              <Settings className="h-[18px] w-[18px]" />
             </Link>
           </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 w-full md:pl-56 pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8">
-        <div className="min-w-0 w-full mx-auto max-w-6xl px-3 py-3.5 md:px-6 md:py-6">
+      <main className="flex-1 min-w-0 w-full overflow-x-clip md:pl-56 mobile-main-shell">
+        <div className="min-w-0 w-full mx-auto max-w-6xl px-3.5 py-3.5 md:px-6 md:py-6">
           {children}
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation (5 icons, safe-area aware, zero blur lag) */}
-      <nav className="md:hidden fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-border bg-card pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))]">
-        {MOBILE_NAV.map((item) => {
-          const Icon = item.icon;
-          const matchAlso = "matchAlso" in item ? item.matchAlso : undefined;
-          const active = isRouteActive(pendingHref ?? pathname, item.href, matchAlso);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              prefetch
-              onClick={() => {
-                if (!isRouteActive(pathname, item.href, matchAlso)) {
-                  setPendingHref(item.href);
-                }
-              }}
-              className={cn(
-                "flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-medium tracking-wide transition-colors active:opacity-70",
-                active ? "text-foreground" : "text-muted-foreground"
-              )}
-            >
-              <Icon className={cn("h-5 w-5", active && "stroke-[2.25]")} />
-              <span className="leading-none">{item.label}</span>
-            </Link>
-          );
-        })}
+      {/* Mobile Bottom Navigation (native iOS height, zero shift on tab switch) */}
+      <nav
+        aria-label="Navigation principale"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 w-full border-t border-border bg-card mobile-bottom-bar transform-gpu"
+      >
+        <div className="grid grid-cols-5 h-[62px] px-1.5 items-center gap-0.5">
+          {MOBILE_NAV.map((item) => {
+            const Icon = item.icon;
+            const matchAlso = "matchAlso" in item ? item.matchAlso : undefined;
+            const active = isRouteActive(pendingHref ?? pathname, item.href, matchAlso);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch
+                onClick={() => {
+                  if (!isRouteActive(pathname, item.href, matchAlso)) {
+                    setPendingHref(item.href);
+                  }
+                }}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-1 h-[50px] w-full min-w-0 rounded-xl px-1 text-[11px] font-medium leading-none transition-colors active:opacity-70",
+                  active ? "bg-secondary text-foreground" : "text-muted-foreground"
+                )}
+              >
+                <Icon className="h-[22px] w-[22px] shrink-0" />
+                <span className="truncate max-w-full">{item.label}</span>
+              </Link>
+            );
+          })}
+        </div>
       </nav>
     </div>
   );
