@@ -90,7 +90,7 @@ function isRetryableModelError(err: unknown): boolean {
 }
 
 /** Runs a Gemini generateContent call with automatic fallback across Free Tier models. */
-async function runWithFreeTierFallback<T>(
+export async function runWithFreeTierFallback<T>(
   executor: (ai: GoogleGenAI, model: string) => Promise<T>
 ): Promise<{ result: T; modelUsed: string }> {
   const { ai, models } = await resolveGeminiConfig();

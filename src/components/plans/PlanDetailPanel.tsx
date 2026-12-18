@@ -66,11 +66,21 @@ export function PlanDetailPanel({
     setBusy(false);
   }
 
+  const metaParts = [
+    SPORT_LABELS[plan.sport],
+    `Objectif ${plan.goalDate}`,
+    plan.distanceKm ? `${plan.distanceKm} km` : null,
+    plan.elevationGainM ? `${Math.round(plan.elevationGainM)}m D+` : null,
+    plan.location || null,
+    `${blocks.length} bloc(s)`,
+    `${planWorkouts.length} séance(s)`,
+  ].filter(Boolean);
+
   return (
     <div className="space-y-4">
       <Card>
         <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-          <div className="space-y-0.5">
+          <div className="space-y-1">
             <div className="flex items-center gap-2">
               <CardTitle className="text-base">{plan.name}</CardTitle>
               <Badge
@@ -85,15 +95,18 @@ export function PlanDetailPanel({
                 {plan.status}
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground">
-              {SPORT_LABELS[plan.sport]} · Objectif {plan.goalDate} · {blocks.length} bloc(s) · {planWorkouts.length} séance(s)
-            </p>
+            <p className="text-xs text-muted-foreground">{metaParts.join(" · ")}</p>
+            {plan.notes && (
+              <p className="text-xs text-muted-foreground/90 max-w-2xl">
+                {plan.notes}
+              </p>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" onClick={onValidate} disabled={busy}>
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Valider → Calendrier
+              Valider → Lots / Calendrier
             </Button>
             <Button
               size="sm"
@@ -120,7 +133,7 @@ export function PlanDetailPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle>Blocs d&apos;entraînement</CardTitle>
+          <CardTitle className="text-sm">Blocs d&apos;entraînement</CardTitle>
         </CardHeader>
         <CardContent className="space-y-3 text-xs">
           <form onSubmit={onAddBlock} className="grid gap-2 sm:grid-cols-12 items-end">
@@ -135,7 +148,9 @@ export function PlanDetailPanel({
                 onChange={(e) => setBPhase(e.target.value as PlanBlockRow["phase"])}
               >
                 {Object.entries(PHASE_LABELS).map(([k, v]) => (
-                  <option key={k} value={k}>{v}</option>
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
                 ))}
               </NativeSelect>
             </div>
@@ -168,7 +183,8 @@ export function PlanDetailPanel({
                   <div>
                     <p className="font-semibold">{b.name}</p>
                     <p className="text-[11px] text-muted-foreground">
-                      {PHASE_LABELS[b.phase]} · {b.startDate} → {b.endDate} · {b.targetWeeklyTss} TSS/s
+                      {PHASE_LABELS[b.phase]} · {b.startDate} → {b.endDate} ·{" "}
+                      {b.targetWeeklyTss} TSS/s
                     </p>
                   </div>
                   <button

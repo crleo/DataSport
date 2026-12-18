@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
+import { WorkoutStructureBars } from "@/components/calendar/WorkoutStructureBars";
 
 export function PlanWorkoutsCard({
   planId,
@@ -34,6 +35,7 @@ export function PlanWorkoutsCard({
   const [wMin, setWMin] = React.useState("60");
   const [wTss, setWTss] = React.useState("60");
   const [wBlockId, setWBlockId] = React.useState(blocks[0]?.id ?? "");
+  const [wFlexible, setWFlexible] = React.useState(true);
 
   async function onAddWorkout(e: React.FormEvent) {
     e.preventDefault();
@@ -46,6 +48,7 @@ export function PlanWorkoutsCard({
       title: wTitle,
       plannedDurationMin: Number(wMin) || 45,
       plannedTss: Number(wTss) || 50,
+      isFlexible: wFlexible,
     });
     if (res.ok) setWTitle("");
     onStatus(res.message);
@@ -54,79 +57,114 @@ export function PlanWorkoutsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Séances du plan</CardTitle>
+        <CardTitle className="text-sm">Séances du plan</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
-        <form onSubmit={onAddWorkout} className="grid gap-2 sm:grid-cols-12 items-end">
-          <div className="sm:col-span-2 space-y-1">
-            <Label>Date</Label>
-            <Input type="date" value={wDate} onChange={(e) => setWDate(e.target.value)} required />
+        <form onSubmit={onAddWorkout} className="space-y-2">
+          <div className="grid gap-2 sm:grid-cols-12 items-end">
+            <div className="sm:col-span-2 space-y-1">
+              <Label>{wFlexible ? "Semaine du" : "Date"}</Label>
+              <Input
+                type="date"
+                value={wDate}
+                onChange={(e) => setWDate(e.target.value)}
+                required
+              />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <Label>Sport</Label>
+              <NativeSelect
+                value={wSport}
+                onChange={(e) => setWSport(e.target.value as SportType)}
+              >
+                {SPORT_VALUES.map((s) => (
+                  <option key={s} value={s}>
+                    {SPORT_LABELS[s]}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="sm:col-span-3 space-y-1">
+              <Label>Titre séance</Label>
+              <Input
+                placeholder="ex. Seuil 3×10 min Z2"
+                value={wTitle}
+                onChange={(e) => setWTitle(e.target.value)}
+                required
+              />
+            </div>
+            <div className="sm:col-span-1 space-y-1">
+              <Label>Min</Label>
+              <Input type="number" value={wMin} onChange={(e) => setWMin(e.target.value)} />
+            </div>
+            <div className="sm:col-span-2 space-y-1">
+              <Label>Bloc</Label>
+              <NativeSelect
+                value={wBlockId}
+                onChange={(e) => setWBlockId(e.target.value)}
+              >
+                <option value="">—</option>
+                {blocks.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+            <div className="sm:col-span-2 flex gap-1">
+              <Input
+                className="w-16"
+                type="number"
+                value={wTss}
+                onChange={(e) => setWTss(e.target.value)}
+                title="TSS"
+              />
+              <Button type="submit" size="sm" className="flex-1">
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
-          <div className="sm:col-span-2 space-y-1">
-            <Label>Sport</Label>
-            <NativeSelect value={wSport} onChange={(e) => setWSport(e.target.value as SportType)}>
-              {SPORT_VALUES.map((s) => (
-                <option key={s} value={s}>{SPORT_LABELS[s]}</option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="sm:col-span-3 space-y-1">
-            <Label>Titre séance</Label>
-            <Input
-              placeholder="ex. Seuil 3×10 min Z2"
-              value={wTitle}
-              onChange={(e) => setWTitle(e.target.value)}
-              required
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              checked={wFlexible}
+              onChange={(e) => setWFlexible(e.target.checked)}
+              className="accent-primary"
             />
-          </div>
-          <div className="sm:col-span-1 space-y-1">
-            <Label>Min</Label>
-            <Input type="number" value={wMin} onChange={(e) => setWMin(e.target.value)} />
-          </div>
-          <div className="sm:col-span-2 space-y-1">
-            <Label>Bloc</Label>
-            <NativeSelect value={wBlockId} onChange={(e) => setWBlockId(e.target.value)}>
-              <option value="">—</option>
-              {blocks.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </NativeSelect>
-          </div>
-          <div className="sm:col-span-2 flex gap-1">
-            <Input
-              className="w-16"
-              type="number"
-              value={wTss}
-              onChange={(e) => setWTss(e.target.value)}
-              title="TSS"
-            />
-            <Button type="submit" size="sm" className="flex-1">
-              <Plus className="h-3.5 w-3.5" />
-            </Button>
-          </div>
+            Ajouter au lot flexible de la semaine (sans jour fixe)
+          </label>
         </form>
 
         <ul className="divide-y divide-border">
           {planWorkouts.map((pw) => (
             <li key={pw.id} className="flex items-center justify-between py-2 gap-2">
-              <div>
-                <span className="font-mono text-[11px] text-muted-foreground mr-2">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="font-mono text-[11px] text-muted-foreground">
                   {pw.date}
                 </span>
-                <span className="font-medium">{pw.title}</span>
-                <span className="text-muted-foreground ml-2">
-                  {formatDuration(pw.plannedDurationSec)} · {Math.round(pw.plannedTss ?? 0)} TSS
+                <Badge variant="outline" className="text-[10px]">
+                  {pw.isFlexible ? "Flexible" : "Datée"}
+                </Badge>
+                <span className="font-medium truncate">{pw.title}</span>
+                <span className="text-muted-foreground">
+                  {formatDuration(pw.plannedDurationSec)} ·{" "}
+                  {Math.round(pw.plannedTss ?? 0)} TSS
                 </span>
+                {pw.structureJson && (
+                  <div className="w-16">
+                    <WorkoutStructureBars structureJson={pw.structureJson} compact />
+                  </div>
+                )}
                 {pw.pushedWorkoutId && (
-                  <Badge variant="success" className="ml-2">
-                    Calendrier
+                  <Badge variant="success">
+                    {pw.isFlexible ? "Lot semaine" : "Calendrier"}
                   </Badge>
                 )}
               </div>
               <button
                 type="button"
                 onClick={() => void deletePlanWorkoutAction(pw.id)}
-                className="text-muted-foreground hover:text-destructive cursor-pointer"
+                className="text-muted-foreground hover:text-destructive cursor-pointer shrink-0"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>

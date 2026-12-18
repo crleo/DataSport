@@ -333,6 +333,9 @@ export const trainingPlans = sqliteTable("training_plans", {
     enum: ["run", "bike", "swim", "strength", "mobility", "other"],
   }).notNull(),
   goalDate: text("goal_date").notNull(),
+  distanceKm: real("distance_km"),
+  elevationGainM: real("elevation_gain_m"),
+  location: text("location"),
   status: text("status", { enum: ["standby", "validated", "archived"] })
     .notNull()
     .default("standby"),
@@ -386,9 +389,46 @@ export const planWorkouts = sqliteTable(
     plannedDistanceM: real("planned_distance_m"),
     plannedTss: real("planned_tss"),
     structureJson: text("structure_json"),
+    isFlexible: integer("is_flexible", { mode: "boolean" }).notNull().default(true),
     pushedWorkoutId: text("pushed_workout_id"),
   },
   (table) => [index("plan_workouts_plan_date_idx").on(table.planId, table.date)]
+);
+
+// 18. Lot flexible de séances à réaliser sur une semaine (sans jour imposé)
+export const weeklyTargets = sqliteTable(
+  "weekly_targets",
+  {
+    id: text("id").primaryKey(),
+    weekStart: text("week_start").notNull(), // Lundi YYYY-MM-DD
+    planId: text("plan_id").references(() => trainingPlans.id, {
+      onDelete: "set null",
+    }),
+    planWorkoutId: text("plan_workout_id"),
+    sport: text("sport", {
+      enum: ["run", "bike", "swim", "strength", "mobility", "other"],
+    }).notNull(),
+    title: text("title").notNull(),
+    notes: text("notes"),
+    plannedDurationSec: integer("planned_duration_sec"),
+    plannedDistanceM: real("planned_distance_m"),
+    plannedTss: real("planned_tss"),
+    structureJson: text("structure_json"),
+    status: text("status", { enum: ["pending", "completed", "skipped"] })
+      .notNull()
+      .default("pending"),
+    matchedWorkoutId: text("matched_workout_id").references(() => workouts.id, {
+      onDelete: "set null",
+    }),
+    dismissedWorkoutIdsJson: text("dismissed_workout_ids_json"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("weekly_targets_week_idx").on(table.weekStart)]
 );
 
 // 17. Plans de course GPX (V2.1)
@@ -440,4 +480,5 @@ export type CoachMessageRow = typeof coachMessages.$inferSelect;
 export type TrainingPlanRow = typeof trainingPlans.$inferSelect;
 export type PlanBlockRow = typeof planBlocks.$inferSelect;
 export type PlanWorkoutRow = typeof planWorkouts.$inferSelect;
+export type WeeklyTargetRow = typeof weeklyTargets.$inferSelect;
 export type RacePlanRow = typeof racePlans.$inferSelect;

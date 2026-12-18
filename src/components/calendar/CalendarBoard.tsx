@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Flame, Plus } from "lucide-react";
-import type { WorkoutRow, WorkoutTemplateRow } from "@/db/schema";
+import type { WeeklyTargetRow, WorkoutRow, WorkoutTemplateRow } from "@/db/schema";
 import { formatFrShortDay } from "@/lib/date";
 import { cn } from "@/lib/utils";
 import { WeekHeader } from "./WeekHeader";
@@ -12,17 +12,20 @@ import { MobileWeekRibbon } from "./MobileWeekRibbon";
 import { WorkoutCard } from "./WorkoutCard";
 import { WorkoutDetailSheet } from "./WorkoutDetailSheet";
 import { WorkoutEditorDialog } from "./WorkoutEditorDialog";
+import { WeeklyTargetsCard } from "./WeeklyTargetsCard";
 
 export function CalendarBoard({
   weekDates,
   today,
   workouts,
+  weeklyTargets,
   templates,
   dejByDate,
 }: {
   weekDates: string[];
   today: string;
   workouts: WorkoutRow[];
+  weeklyTargets: WeeklyTargetRow[];
   templates: WorkoutTemplateRow[];
   dejByDate: Record<string, number>;
 }) {
@@ -157,6 +160,14 @@ export function CalendarBoard({
         totalElevationM={totals.elev}
         totalTss={totals.tss}
         onCreateWorkout={() => openNew(isCurrentWeek ? today : mobileDay)}
+      />
+
+      <WeeklyTargetsCard
+        weekStart={weekDates[0]}
+        weekDates={weekDates}
+        targets={weeklyTargets}
+        workouts={workouts}
+        onSelectWorkout={setSelectedWorkout}
       />
 
       {/* Mobile: clickable 7-day ribbon + Jour / Semaine switch */}

@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { getPlansPageData } from "@/db/queries/plans";
+import { getAllCatalogRaces } from "@/lib/race/race-catalog";
 import { PrepaNavSwitch } from "@/components/plans/PrepaNavSwitch";
-import { PlanCreateForm } from "@/components/plans/PlanCreateForm";
+import { PlansStudioClient } from "@/components/plans/PlansStudioClient";
 import { PlanDetailPanel } from "@/components/plans/PlanDetailPanel";
 import { PlanPmcPreviewChart } from "@/components/plans/PlanPmcPreviewChart";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +16,10 @@ export default async function PlansPage({
   searchParams: Promise<{ id?: string }>;
 }) {
   const params = await searchParams;
-  const data = await getPlansPageData(params.id);
+  const [data, initialRaces] = await Promise.all([
+    getPlansPageData(params.id),
+    Promise.resolve(getAllCatalogRaces()),
+  ]);
 
   return (
     <div className="space-y-4">
@@ -24,7 +28,7 @@ export default async function PlansPage({
         <PrepaNavSwitch active="plans" />
       </div>
 
-      <PlanCreateForm />
+      <PlansStudioClient initialRaces={initialRaces} />
 
       {data.plans.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -35,7 +39,7 @@ export default async function PlansPage({
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs transition-colors",
                 p.id === data.activePlan?.id
-                  ? "border-foreground bg-secondary font-semibold"
+                  ? "border-primary/50 bg-primary/10 font-semibold text-foreground"
                   : "border-border bg-card text-muted-foreground hover:text-foreground"
               )}
             >

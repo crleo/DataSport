@@ -17,6 +17,7 @@ import {
   racePlans,
   thresholdHistory,
   trainingPlans,
+  weeklyTargets,
   workouts,
   workoutStreams,
   workoutTemplates,
@@ -77,6 +78,7 @@ export async function GET(request: Request): Promise<NextResponse> {
       trainingPlans: await db.select().from(trainingPlans).all(),
       planBlocks: await db.select().from(planBlocks).all(),
       planWorkouts: await db.select().from(planWorkouts).all(),
+      weeklyTargets: await db.select().from(weeklyTargets).all(),
       racePlans: await db.select().from(racePlans).all(),
     },
   };

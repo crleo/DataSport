@@ -52,6 +52,7 @@ export default async function CalendarPage({
         weekDates={data.weekDates}
         today={data.today}
         workouts={data.workouts}
+        weeklyTargets={data.weeklyTargets}
         templates={data.templates}
         dejByDate={dejByDate}
       />

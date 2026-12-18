@@ -2,9 +2,11 @@ import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
 import {
   dailyWellness,
+  weeklyTargets,
   workouts,
   workoutTemplates,
   type DailyWellnessRow,
+  type WeeklyTargetRow,
   type WorkoutRow,
   type WorkoutTemplateRow,
 } from "@/db/schema";
@@ -15,6 +17,7 @@ export interface CalendarWeekData {
   weekDates: string[];
   today: string;
   workouts: WorkoutRow[];
+  weeklyTargets: WeeklyTargetRow[];
   wellnessByDate: Record<string, DailyWellnessRow>;
   todayWellness: DailyWellnessRow | null;
   templates: WorkoutTemplateRow[];
@@ -28,7 +31,7 @@ export async function getCalendarWeekData(weekParam?: string): Promise<CalendarW
   const startDate = weekDates[0];
   const endDate = weekDates[6];
 
-  const [profile, weekWorkouts, weekWellness, todayWellnessRow, templates] =
+  const [profile, weekWorkouts, weekTargets, weekWellness, todayWellnessRow, templates] =
     await Promise.all([
       getOrCreateProfile(),
       db
@@ -36,6 +39,12 @@ export async function getCalendarWeekData(weekParam?: string): Promise<CalendarW
         .from(workouts)
         .where(and(gte(workouts.date, startDate), lte(workouts.date, endDate)))
         .orderBy(asc(workouts.date), asc(workouts.createdAt))
+        .all(),
+      db
+        .select()
+        .from(weeklyTargets)
+        .where(eq(weeklyTargets.weekStart, startDate))
+        .orderBy(asc(weeklyTargets.createdAt))
         .all(),
       db
         .select()
@@ -65,6 +74,7 @@ export async function getCalendarWeekData(weekParam?: string): Promise<CalendarW
     weekDates,
     today,
     workouts: weekWorkouts,
+    weeklyTargets: weekTargets,
     wellnessByDate,
     todayWellness: todayWellnessRow ?? null,
     templates,
