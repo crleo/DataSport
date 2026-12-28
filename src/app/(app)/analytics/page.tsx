@@ -15,6 +15,13 @@ import { RedsRadarCard } from "@/components/nutrition/RedsRadarCard";
 import { RunLabPanel } from "@/components/analytics/RunLabPanel";
 import { BikeLabPanel } from "@/components/analytics/BikeLabPanel";
 import { RecomputeAnalyticsButton } from "@/components/analytics/RecomputeAnalyticsButton";
+import { RunPaceCurveCard } from "@/components/analytics/RunPaceCurveCard";
+import { PaceDistributionCard } from "@/components/analytics/PaceDistributionCard";
+import { PaceHrScatterCard } from "@/components/analytics/PaceHrScatterCard";
+import { BikePowerCurveCard } from "@/components/analytics/BikePowerCurveCard";
+import { PowerDistributionCard } from "@/components/analytics/PowerDistributionCard";
+import { PowerHrScatterCard } from "@/components/analytics/PowerHrScatterCard";
+import { FatigueDecayCard } from "@/components/analytics/FatigueDecayCard";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +35,7 @@ export default async function AnalyticsPage({
   const defaultTab =
     params.tab === "run" || params.tab === "bike" ? params.tab : "global";
   const data = await getAnalyticsPageData(activeRange);
+  const th = data.profileThresholds;
 
   return (
     <div className="space-y-4">
@@ -121,11 +129,43 @@ export default async function AnalyticsPage({
           </div>
         </TabsContent>
 
-        <TabsContent value="run">
+        <TabsContent value="run" className="space-y-4">
+          <RunPaceCurveCard model={data.runPaceModel} />
+          <PaceHrScatterCard
+            points={data.runScatter}
+            lt1Hr={th.runLt1Hr}
+            lt2Hr={th.runLt2Hr}
+            lt1PaceSec={th.runLt1PaceSec}
+            lt2PaceSec={th.runLt2PaceSec}
+          />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <PaceDistributionCard
+              bins={data.runPaceBins}
+              lt1PaceSec={th.runLt1PaceSec}
+              lt2PaceSec={th.runLt2PaceSec}
+            />
+            <FatigueDecayCard buckets={data.runFatigueDecay} sport="run" />
+          </div>
           <RunLabPanel points={data.runLab} />
         </TabsContent>
 
-        <TabsContent value="bike">
+        <TabsContent value="bike" className="space-y-4">
+          <BikePowerCurveCard model={data.bikePowerModel} />
+          <PowerHrScatterCard
+            points={data.bikeScatter}
+            lt1Hr={th.bikeLt1Hr}
+            lt2Hr={th.bikeLt2Hr}
+            lt1Watts={th.bikeLt1Watts}
+            lt2Watts={th.bikeLt2Watts}
+          />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <PowerDistributionCard
+              bins={data.bikePowerBins}
+              lt1Watts={th.bikeLt1Watts}
+              lt2Watts={th.bikeLt2Watts}
+            />
+            <FatigueDecayCard buckets={data.bikeFatigueDecay} sport="bike" />
+          </div>
           <BikeLabPanel points={data.bikeLab} />
         </TabsContent>
       </Tabs>

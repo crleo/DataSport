@@ -190,6 +190,40 @@ export const workoutDurabilitySchema = z.object({
 
 export type WorkoutDurabilityData = z.infer<typeof workoutDurabilitySchema>;
 
+export const workoutCurvesSchema = z.object({
+  powerCurve: z.record(z.string(), z.number()).optional(),
+  paceCurve: z.record(z.string(), z.number()).optional(),
+  paceBinsSec: z.record(z.string(), z.number()).optional(),
+  powerBinsSec: z.record(z.string(), z.number()).optional(),
+  runKmPoints: z
+    .array(
+      z.object({
+        kmIndex: z.number().int().positive(),
+        paceSecKm: z.number(),
+        gapSecKm: z.number(),
+        hr: z.number(),
+      })
+    )
+    .optional(),
+  bikeBlockPoints: z
+    .array(
+      z.object({
+        startMin: z.number().nonnegative(),
+        powerW: z.number(),
+        hr: z.number(),
+      })
+    )
+    .optional(),
+  runDistanceDecay: z
+    .record(z.string(), z.object({ efSum: z.number(), hrSum: z.number(), count: z.number() }))
+    .optional(),
+  bikeKjDecay: z
+    .record(z.string(), z.object({ efSum: z.number(), hrSum: z.number(), count: z.number() }))
+    .optional(),
+});
+
+export type WorkoutCurvesData = z.infer<typeof workoutCurvesSchema>;
+
 export const workoutAnalyticsSchema = z.object({
   version: z.number().int(),
   zoneSec: z.object({
@@ -207,6 +241,7 @@ export const workoutAnalyticsSchema = z.object({
   biomechanics: workoutBiomechanicsSchema.optional(),
   economy: workoutEconomySchema.optional(),
   durability: workoutDurabilitySchema.optional(),
+  curves: workoutCurvesSchema.optional(),
 });
 
 export type WorkoutAnalyticsData = z.infer<typeof workoutAnalyticsSchema>;
