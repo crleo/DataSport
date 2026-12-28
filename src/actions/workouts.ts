@@ -188,6 +188,7 @@ export async function upsertWorkoutAction(
   }
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   revalidatePath("/nutrition");
   revalidatePath("/analytics");
   return { ok: true, message: d.id ? "Séance mise à jour." : "Séance créée.", id };
@@ -196,9 +197,36 @@ export async function upsertWorkoutAction(
 export async function deleteWorkoutAction(id: string): Promise<WorkoutActionResult> {
   await db.delete(workouts).where(eq(workouts.id, id)).run();
   revalidatePath("/");
+  revalidatePath("/calendar");
   revalidatePath("/nutrition");
   revalidatePath("/analytics");
   return { ok: true, message: "Séance supprimée." };
+}
+
+export async function moveWorkoutDateAction(
+  id: string,
+  newDate: string
+): Promise<WorkoutActionResult> {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+    return { ok: false, message: "Date cible invalide." };
+  }
+  const row = await db.select().from(workouts).where(eq(workouts.id, id)).get();
+  if (!row) return { ok: false, message: "Séance introuvable." };
+  if (row.date === newDate) {
+    return { ok: true, message: "Séance déjà à cette date.", id };
+  }
+
+  await db
+    .update(workouts)
+    .set({ date: newDate, updatedAt: new Date().toISOString() })
+    .where(eq(workouts.id, id))
+    .run();
+
+  revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath("/nutrition");
+  revalidatePath("/analytics");
+  return { ok: true, message: `« ${row.title} » déplacée au ${newDate}.`, id };
 }
 
 export async function completeWorkoutQuickAction(
@@ -231,6 +259,7 @@ export async function completeWorkoutQuickAction(
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   revalidatePath("/nutrition");
   revalidatePath("/analytics");
   return { ok: true, message: `« ${row.title} » marquée comme réalisée !`, id };
@@ -275,6 +304,7 @@ export async function duplicateWeekAction(
   }
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   return {
     ok: true,
     message: `${rows.length} séance(s) dupliquée(s) sur la semaine suivante.`,
@@ -324,12 +354,14 @@ export async function saveTemplateAction(input: {
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Modèle de séance enregistré.", id };
 }
 
 export async function deleteTemplateAction(id: string): Promise<WorkoutActionResult> {
   await db.delete(workoutTemplates).where(eq(workoutTemplates.id, id)).run();
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Modèle supprimé." };
 }
 

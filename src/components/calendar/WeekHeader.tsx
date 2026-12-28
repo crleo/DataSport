@@ -41,19 +41,19 @@ export function WeekHeader({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
           <Button asChild variant="outline" size="icon" className="h-8 w-8 shrink-0">
-            <Link href={`/?week=${addDays(mondayIso, -7)}`} aria-label="Semaine précédente">
+            <Link href={`/calendar?week=${addDays(mondayIso, -7)}`} aria-label="Semaine précédente">
               <ChevronLeft className="h-4 w-4" />
             </Link>
           </Button>
           <Button asChild variant="outline" size="sm" className="shrink-0">
-            <Link href="/">Aujourd&apos;hui</Link>
+            <Link href="/calendar">Aujourd&apos;hui</Link>
           </Button>
           <Button asChild variant="outline" size="icon" className="h-8 w-8 shrink-0">
-            <Link href={`/?week=${addDays(mondayIso, 7)}`} aria-label="Semaine suivante">
+            <Link href={`/calendar?week=${addDays(mondayIso, 7)}`} aria-label="Semaine suivante">
               <ChevronRight className="h-4 w-4" />
             </Link>
           </Button>
-          <h1 className="w-full sm:w-auto sm:ml-1 text-sm sm:text-lg font-bold tracking-tight">
+          <h1 className="w-full sm:w-auto sm:ml-1 text-sm sm:text-lg font-extrabold tracking-tight">
             {formatFrDateLabel(mondayIso)} — {formatFrDateLabel(sundayIso)}
           </h1>
         </div>

@@ -9,9 +9,13 @@ import { WorkoutStructureBars } from "./WorkoutStructureBars";
 export function WorkoutCard({
   workout,
   onClick,
+  draggable = false,
+  onDragStart,
 }: {
   workout: WorkoutRow;
   onClick: () => void;
+  draggable?: boolean;
+  onDragStart?: (e: React.DragEvent) => void;
 }) {
   const accent = SPORT_ACCENT[workout.sport];
   const isCompleted = workout.status === "completed";
@@ -29,18 +33,22 @@ export function WorkoutCard({
     <button
       type="button"
       onClick={onClick}
-      className={`w-full text-left rounded-xl border border-border border-l-4 ${accent.border} bg-card p-2.5 hover:bg-secondary/60 transition-colors cursor-pointer space-y-1.5`}
+      draggable={draggable}
+      onDragStart={onDragStart}
+      className={`tactile w-full text-left rounded-xl border border-border/90 border-l-4 ${accent.border} bg-card p-2.5 hover:bg-secondary/60 hover:border-foreground/20 cursor-pointer space-y-1.5 ${
+        draggable ? "active:cursor-grabbing" : ""
+      }`}
     >
       <div className="flex items-start justify-between gap-1.5">
         <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${accent.badge}`}>
           {accent.short}
         </span>
         {isCompleted ? (
-          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
+          <CheckCircle2 className="h-3.5 w-3.5 text-[#80c4a8] shrink-0" />
         ) : workout.status === "skipped" ? (
           <CircleDashed className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
         ) : (
-          <Clock className="h-3.5 w-3.5 text-amber-400 shrink-0" />
+          <Clock className="h-3.5 w-3.5 text-[#ebe0a8] shrink-0" />
         )}
       </div>
 

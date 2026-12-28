@@ -37,12 +37,12 @@ export function TodayHeroCard({
   }
 
   return (
-    <div className="rounded-xl border border-[#c4b5fd]/25 bg-card p-3.5 sm:p-4 space-y-3">
+    <div className="matte-card rounded-2xl border border-[#c4b5fd]/25 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="inline-flex items-center gap-1 rounded-full bg-[#e2cc8c]/18 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8a6d1f] dark:text-[#e2cc8c]">
+          <span className="inline-flex items-center gap-1 rounded-full bg-[#ebe0a8]/22 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8a6d1f] dark:text-[#ebe0a8]">
             <Sparkles className="h-3 w-3" />
-            Aujourd&apos;hui
+            Séance du jour
           </span>
           <span className="text-xs font-medium text-muted-foreground truncate">
             {formatFrDateLabel(today)}

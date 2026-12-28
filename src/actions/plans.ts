@@ -85,6 +85,7 @@ export async function createTrainingPlanAction(input: unknown) {
 
   revalidatePath("/plans");
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Plan créé.", id };
 }
 
@@ -200,6 +201,7 @@ export async function saveGeneratedPlanDraftAction(input: unknown) {
 
   revalidatePath("/plans");
   revalidatePath("/");
+  revalidatePath("/calendar");
   return {
     ok: true,
     id: planId,
@@ -409,6 +411,7 @@ export async function validatePlanToCalendarAction(planId: string) {
 
   revalidatePath("/plans");
   revalidatePath("/");
+  revalidatePath("/calendar");
   revalidatePath("/analytics");
 
   const total = pushedFlexible + pushedFixed;

@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import type { WorkoutRow } from "@/db/schema";
 import { formatFrShortDay } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -25,33 +26,37 @@ export function MobileWeekRibbon({
   return (
     <div className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-muted-foreground">Semaine</span>
-        <div className="inline-flex rounded-lg bg-secondary p-0.5 text-xs">
-          <button
-            type="button"
-            onClick={() => onChangeMode("day")}
-            className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-              mode === "day" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
-            }`}
-          >
-            Jour
-          </button>
-          <button
-            type="button"
-            onClick={() => onChangeMode("week")}
-            className={`px-2.5 py-1 rounded-md font-medium cursor-pointer transition-colors ${
-              mode === "week" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
-            }`}
-          >
-            Semaine (7j)
-          </button>
+        <span className="text-[11px] font-semibold text-muted-foreground">
+          Glisse gauche/droite pour changer de jour
+        </span>
+        <div className="inline-flex rounded-xl bg-secondary p-0.5 text-xs">
+          {(["day", "week"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => onChangeMode(m)}
+              className={cn(
+                "relative px-2.5 py-1 rounded-lg font-semibold cursor-pointer transition-colors",
+                mode === m ? "text-foreground" : "text-muted-foreground"
+              )}
+            >
+              {mode === m && (
+                <motion.span
+                  layoutId="cal-mode-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-lg bg-card shadow-xs"
+                />
+              )}
+              <span className="relative">{m === "day" ? "Jour" : "Semaine"}</span>
+            </button>
+          ))}
         </div>
       </div>
 
       <div className="grid grid-cols-7 gap-1">
         {weekDates.map((d) => {
           const { weekday, dayNum } = formatFrShortDay(d);
-          const selected = d === selectedDay;
+          const selected = d === selectedDay && mode === "day";
           const isToday = d === today;
           const dayList = byDate[d] ?? [];
           return (
@@ -63,19 +68,26 @@ export function MobileWeekRibbon({
                 onChangeMode("day");
               }}
               className={cn(
-                "flex flex-col items-center justify-center rounded-xl border py-1.5 px-0.5 min-w-0 cursor-pointer transition-colors",
-                selected && mode === "day"
-                  ? "border-[#c4b5fd]/50 bg-[#c4b5fd]/16 text-foreground font-semibold"
+                "tactile relative flex flex-col items-center justify-center rounded-xl border py-1.5 px-0.5 min-w-0 cursor-pointer",
+                selected
+                  ? "border-[#c4b5fd]/55 text-foreground font-bold"
                   : isToday
-                    ? "border-[#e2cc8c]/45 bg-card text-foreground"
+                    ? "border-[#ebe0a8]/55 bg-card text-foreground"
                     : "border-border bg-card text-muted-foreground"
               )}
             >
-              <span className="text-[9px] uppercase leading-none">
+              {selected && (
+                <motion.span
+                  layoutId="cal-day-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-[#c4b5fd]/18"
+                />
+              )}
+              <span className="relative text-[9px] uppercase leading-none">
                 {weekday.replace(/\.$/, "")}
               </span>
-              <span className="text-xs tabular-nums mt-0.5 leading-tight">{dayNum}</span>
-              <div className="flex items-center justify-center gap-0.5 h-2 mt-0.5">
+              <span className="relative text-xs tabular-nums mt-0.5 leading-tight">{dayNum}</span>
+              <div className="relative flex items-center justify-center gap-0.5 h-2 mt-0.5">
                 {dayList.slice(0, 3).map((w) => (
                   <span
                     key={w.id}

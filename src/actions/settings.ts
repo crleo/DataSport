@@ -37,6 +37,8 @@ export async function saveProfileAction(input: unknown): Promise<ActionResult> {
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath("/profile");
   revalidatePath("/nutrition");
   revalidatePath("/settings");
   return { ok: true, message: "Profil et objectif enregistrés." };
@@ -120,6 +122,8 @@ export async function saveThresholdsAction(input: unknown): Promise<ActionResult
   revalidatePath("/settings");
   revalidatePath("/analytics");
   revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath("/profile");
   return { ok: true, message: "Seuils 3 zones enregistrés et historisés." };
 }
 
@@ -171,6 +175,8 @@ export async function saveDejSettingsAction(input: unknown): Promise<ActionResul
   revalidatePath("/nutrition");
   revalidatePath("/settings");
   revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath("/profile");
   return { ok: true, message: "Paramètres Nutrition & DEJ v4.1 enregistrés." };
 }
 

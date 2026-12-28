@@ -57,6 +57,7 @@ export async function addNutritionEntryAction(input: unknown) {
 
   revalidatePath("/nutrition");
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Apport ajouté." };
 }
 
@@ -153,6 +154,7 @@ export async function addMetActivityAction(input: unknown) {
 
   revalidatePath("/nutrition");
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Activité MET ajoutée." };
 }
 
@@ -160,6 +162,7 @@ export async function deleteMetActivityAction(id: string) {
   await db.delete(dailyMetActivities).where(eq(dailyMetActivities.id, id)).run();
   revalidatePath("/nutrition");
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Activité MET supprimée." };
 }
 
@@ -193,6 +196,7 @@ export async function updateDailyNutritionOverridesAction(input: unknown) {
 
   revalidatePath("/nutrition");
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Options DEJ du jour enregistrées." };
 }
 
@@ -222,6 +226,7 @@ export async function setTefModeAction(
 
   revalidatePath("/nutrition");
   revalidatePath("/");
+  revalidatePath("/calendar");
   revalidatePath("/settings");
   return { ok: true };
 }
@@ -246,5 +251,6 @@ export async function updateDailyRawStepsAction(date: string, rawSteps: number) 
 
   revalidatePath("/nutrition");
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Pas du jour mis à jour." };
 }

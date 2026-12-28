@@ -103,6 +103,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const outcome = await importActivityFileBuffer(bytes, filename);
     if (outcome.ok) {
       revalidatePath("/");
+      revalidatePath("/calendar");
+      revalidatePath("/profile");
       revalidatePath("/analytics");
       revalidatePath("/nutrition");
     }

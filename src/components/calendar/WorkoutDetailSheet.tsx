@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { showToast } from "@/components/ui/toast";
 import { WorkoutStreamChart } from "./WorkoutStreamChart";
 import { WorkoutStructureBars } from "./WorkoutStructureBars";
+import { WorkoutQuickMoveBar } from "./WorkoutQuickMoveBar";
 
 function safeParse<T>(raw: string | null | undefined): T | null {
   if (!raw) return null;
@@ -211,6 +212,12 @@ export function WorkoutDetailSheet({
             {workout.notes}
           </p>
         )}
+
+        <WorkoutQuickMoveBar
+          workoutId={workout.id}
+          currentDate={workout.date}
+          onMoved={onClose}
+        />
 
         <div className="flex flex-wrap justify-between gap-2 pt-2 border-t border-border">
           <Button variant="destructive" size="sm" onClick={onDelete} disabled={deleting}>

@@ -28,7 +28,7 @@ export function RecordsAndConflictsCard({
           </div>
           {suggestions.length > 0 && (
             <Button asChild size="sm" variant="outline">
-              <Link href="/settings?tab=zones">Mettre à jour</Link>
+              <Link href="/profile?tab=zones">Mettre à jour</Link>
             </Button>
           )}
         </CardHeader>

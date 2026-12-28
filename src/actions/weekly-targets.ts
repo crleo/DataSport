@@ -50,12 +50,14 @@ export async function addWeeklyTargetAction(input: unknown) {
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Objectif ajouté à la semaine." };
 }
 
 export async function deleteWeeklyTargetAction(id: string) {
   await db.delete(weeklyTargets).where(eq(weeklyTargets.id, id)).run();
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true };
 }
 
@@ -72,6 +74,7 @@ export async function linkWorkoutToTargetAction(targetId: string, workoutId: str
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: "Séance associée et validée." };
 }
 
@@ -88,6 +91,7 @@ export async function unlinkTargetAction(targetId: string) {
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true };
 }
 
@@ -122,6 +126,7 @@ export async function dismissTargetSuggestionAction(targetId: string, workoutId:
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true };
 }
 
@@ -145,6 +150,7 @@ export async function toggleTargetCompletedManualAction(targetId: string) {
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true };
 }
 
@@ -182,6 +188,7 @@ export async function assignTargetToDayAction(targetId: string, date: string) {
 
   await db.delete(weeklyTargets).where(eq(weeklyTargets.id, targetId)).run();
   revalidatePath("/");
+  revalidatePath("/calendar");
   return { ok: true, message: `Séance placée le ${date}.` };
 }
 
@@ -239,6 +246,7 @@ export async function applyAdaptedWeekTargetsAction(input: unknown) {
   }
 
   revalidatePath("/");
+  revalidatePath("/calendar");
   return {
     ok: true,
     message: `Semaine adaptée : ${parsed.data.sessions.length} séance(s) à faire.`,

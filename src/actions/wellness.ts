@@ -51,6 +51,8 @@ export async function upsertWellnessAction(
     .run();
 
   revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath("/profile");
   revalidatePath("/nutrition");
   revalidatePath("/analytics");
   return { ok: true, message: "Check-in enregistré." };

@@ -60,13 +60,13 @@ export function WhoopDailyRings({
   const dejVal = todayDej ? Math.round(todayDej) : 0;
 
   return (
-    <Card>
-      <CardContent className="p-3 sm:p-4 grid grid-cols-3 gap-2 items-center">
+    <Card className="matte-hero">
+      <CardContent className="p-3.5 sm:p-5 grid grid-cols-3 gap-2 sm:gap-4 items-center">
         <RingGauge
           value={recovery ?? 0}
           max={100}
-          size={92}
-          strokeWidth={7}
+          size={94}
+          strokeWidth={7.5}
           valueText={recovery != null ? `${recovery}%` : "—"}
           sublabel={
             todayWellness?.hrvMs
@@ -85,12 +85,12 @@ export function WhoopDailyRings({
           }
         />
 
-        <Link href="/analytics" className="flex justify-center">
+        <Link href="/analytics" className="tactile flex justify-center rounded-2xl py-1">
           <RingGauge
             value={completedTss}
             max={strainTarget}
-            size={92}
-            strokeWidth={7}
+            size={94}
+            strokeWidth={7.5}
             valueText={`${completedTss}`}
             sublabel={`/ ${strainTarget} TSS`}
             label="Charge sem."
@@ -98,19 +98,19 @@ export function WhoopDailyRings({
           />
         </Link>
 
-        <Link href={`/nutrition?date=${today}`} className="flex justify-center">
+        <Link href={`/nutrition?date=${today}`} className="tactile flex justify-center rounded-2xl py-1">
           <RingGauge
             value={todayIntake}
             max={Math.max(1, dejVal)}
-            size={92}
-            strokeWidth={7}
+            size={94}
+            strokeWidth={7.5}
             valueText={dejVal > 0 ? `${dejVal}` : "—"}
             sublabel={`${Math.round(todayIntake)} kcal`}
             label="DEJ Jour"
             tone={
               dejVal > 0 && todayIntake >= dejVal * 0.85 && todayIntake <= dejVal * 1.12
                 ? "good"
-                : "neutral"
+                : "yellow"
             }
           />
         </Link>
