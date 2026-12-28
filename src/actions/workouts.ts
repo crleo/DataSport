@@ -4,7 +4,7 @@ import crypto from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { and, eq, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { workouts, workoutTemplates } from "@/db/schema";
+import { workouts, workoutStreams, workoutTemplates } from "@/db/schema";
 import { getOrCreateProfile, getThresholdHistory } from "@/db/queries/settings";
 import {
   coachWorkoutImportSchema,
@@ -409,4 +409,88 @@ export async function importCoachWorkoutAction(
       .run();
   }
   return res;
+}
+
+/**
+ * Recomputes v3 biomechanics, economy & durability analytics across all completed
+ * workouts using their stored streams and historical thresholds.
+ */
+export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActionResult> {
+  const [profile, history, completed] = await Promise.all([
+    getOrCreateProfile(),
+    getThresholdHistory(),
+    db.select().from(workouts).where(eq(workouts.status, "completed")).all(),
+  ]);
+
+  let updatedCount = 0;
+  for (const w of completed) {
+    const streamRow = await db
+      .select({ streamsJson: workoutStreams.streamsJson })
+      .from(workoutStreams)
+      .where(eq(workoutStreams.workoutId, w.id))
+      .get();
+
+    let streams = null;
+    if (streamRow?.streamsJson) {
+      try {
+        streams = JSON.parse(streamRow.streamsJson);
+      } catch {
+        streams = null;
+      }
+    }
+
+    let steps = null;
+    if (w.structureJson) {
+      try {
+        steps = JSON.parse(w.structureJson);
+      } catch {
+        steps = null;
+      }
+    }
+
+    let strengthSets = null;
+    if (w.strengthSetsJson) {
+      try {
+        strengthSets = JSON.parse(w.strengthSetsJson);
+      } catch {
+        strengthSets = null;
+      }
+    }
+
+    const thresholds = resolveThresholdsAtDate(w.date, history, profile);
+    const analytics = computeWorkoutAnalytics({
+      sport: w.sport,
+      durationSec: w.durationSec ?? w.plannedDurationSec ?? 0,
+      distanceM: w.distanceM,
+      avgHr: w.avgHr,
+      avgPaceSecKm: w.avgPaceSecKm,
+      ngpSecKm: w.ngpSecKm,
+      avgPowerW: w.avgPowerW,
+      normalizedPowerW: w.normalizedPowerW,
+      avgCadence: w.avgCadence,
+      weightKg: profile.weightKg,
+      streams,
+      steps,
+      strengthSets,
+      thresholds,
+    });
+
+    await db
+      .update(workouts)
+      .set({
+        analyticsVersion: WORKOUT_ANALYTICS_VERSION,
+        analyticsJson: JSON.stringify(analytics),
+      })
+      .where(eq(workouts.id, w.id))
+      .run();
+    updatedCount += 1;
+  }
+
+  revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath("/analytics");
+  return {
+    ok: true,
+    message: `${updatedCount} séance(s) recalculée(s) avec le moteur biomécanique v${WORKOUT_ANALYTICS_VERSION}.`,
+  };
 }

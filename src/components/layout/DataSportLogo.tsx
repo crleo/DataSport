@@ -1,9 +1,13 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 
+/** Single continuous open lemniscate curving upward into a rising telemetry curve. */
+export const DATASPORT_LOGO_PATH =
+  "M 29 35 C 24 42, 12 43, 11 33 C 10 23, 22 21, 29 29 C 34 35, 38 43, 45 41 C 52 39, 52 28, 55 17";
+
 /**
- * Monochrome DataSport emblem: an endurance telemetry curve looping cleanly
- * into an infinity symbol (black / white / neutral grays only).
+ * DataSport emblem: single-pass lemniscate opening smoothly into a rising curve
+ * in matte light mauve -> matte butter yellow gradient.
  */
 export function DataSportLogo({
   className,
@@ -12,6 +16,7 @@ export function DataSportLogo({
   className?: string;
   size?: number;
 }) {
+  const uid = React.useId().replace(/:/g, "");
   return (
     <svg
       width={size}
@@ -21,39 +26,32 @@ export function DataSportLogo({
       aria-hidden="true"
       className={cn("shrink-0", className)}
     >
-      <rect
-        width="64"
-        height="64"
-        rx="16"
-        className="fill-zinc-950 dark:fill-zinc-900"
-      />
-      <rect
-        x="1.5"
-        y="1.5"
-        width="61"
-        height="61"
-        rx="14.5"
-        className="stroke-zinc-700/70"
-        strokeWidth="1.5"
-      />
+      <defs>
+        <linearGradient id={`ds-grad-${uid}`} x1="10" y1="36" x2="56" y2="16" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#c4b5fd" />
+          <stop offset="58%" stopColor="#d8ccf2" />
+          <stop offset="100%" stopColor="#ebe0a8" />
+        </linearGradient>
+      </defs>
+      <rect width="64" height="64" rx="16" fill="#111118" />
+      <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="14.75" stroke="#292938" strokeWidth="1.5" />
       <line
         x1="10"
-        y1="32"
+        y1="33"
         x2="54"
-        y2="32"
-        className="stroke-zinc-700/60"
+        y2="33"
+        stroke="#272736"
         strokeWidth="1"
-        strokeDasharray="2 3"
+        strokeDasharray="2 3.5"
       />
       <path
-        d="M11 40 C15 40 16 25 20 25 C24 25 27 39 34 39 C41 39 48 35 48 30 C48 25 43 22 39 25 C34.5 28.4 31.5 36.2 26.5 38.8 C21.5 41.4 16 37.5 16 32 C16 26.5 21.5 22.8 26.5 25.4 C31.5 28 34.5 35.8 39 39.2 C43 42.2 49 39 51 33 C52 30 53 26 54 24"
-        stroke="#F4F5F7"
-        strokeWidth="3.4"
+        d={DATASPORT_LOGO_PATH}
+        stroke={`url(#ds-grad-${uid})`}
+        strokeWidth="3.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <circle cx="53.5" cy="24.5" r="2.8" fill="#FFFFFF" />
-      <circle cx="11" cy="40" r="2.1" fill="#71717A" />
+      <circle cx="55" cy="17" r="3" fill="#ebe0a8" />
     </svg>
   );
 }

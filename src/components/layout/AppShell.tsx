@@ -20,13 +20,14 @@ import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
 import { DataSportLogo } from "./DataSportLogo";
 import { MobileNavChrome, isRouteActive } from "./MobileNavChrome";
+import { SplashLoader } from "./SplashLoader";
 import { Button } from "@/components/ui/button";
 import { ToastViewport } from "@/components/ui/toast";
 import { MotionProvider } from "@/components/ui/motion";
 
 const DESKTOP_NAV = [
   { href: "/", label: "Accueil", icon: Home },
-  { href: "/calendar", label: "Calendrier", icon: Calendar },
+  { href: "/calendar", label: "Calendrier", icon: Calendar, matchAlso: "/workouts" },
   { href: "/nutrition", label: "Nutrition", icon: Utensils },
   { href: "/plans", label: "Plans & Blocs", icon: Layers },
   { href: "/race", label: "Course GPX", icon: Map },
@@ -63,6 +64,7 @@ export function AppShell({
 
   return (
     <MotionProvider>
+      <SplashLoader />
       <div className="min-h-dvh w-full max-w-full flex flex-col md:flex-row bg-background">
         {/* Desktop Sidebar */}
         <aside className="hidden md:flex md:w-60 md:flex-col md:fixed md:inset-y-0 border-r border-border/80 bg-card/95">
@@ -75,32 +77,27 @@ export function AppShell({
           </div>
 
           <nav className="flex-1 p-2.5 space-y-1 overflow-y-auto">
-            {DESKTOP_NAV.map(({ href, label, icon: Icon }) => {
-              const active = isRouteActive(activePath, href);
+            {DESKTOP_NAV.map((item) => {
+              const Icon = item.icon;
+              const matchAlso = "matchAlso" in item ? item.matchAlso : undefined;
+              const active = isRouteActive(activePath, item.href, matchAlso);
               return (
                 <Link
-                  key={href}
-                  href={href}
+                  key={item.href}
+                  href={item.href}
                   prefetch
                   onClick={() => {
-                    if (!isRouteActive(pathname, href)) setPendingHref(href);
+                    if (!isRouteActive(pathname, item.href, matchAlso)) setPendingHref(item.href);
                   }}
                   className={cn(
-                    "tactile relative flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium tracking-wide",
+                    "tactile flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium tracking-wide border transition-all duration-150",
                     active
-                      ? "text-[#6d5ca6] dark:text-[#c4b5fd] font-semibold"
-                      : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
+                      ? "bg-[#c4b5fd]/16 border-[#c4b5fd]/26 text-[#6d5ca6] dark:text-[#c4b5fd] font-semibold"
+                      : "border-transparent text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
                   )}
                 >
-                  {active && (
-                    <motion.span
-                      layoutId="desktop-nav-pill"
-                      transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                      className="absolute inset-0 rounded-xl bg-[#c4b5fd]/16 border border-[#c4b5fd]/25"
-                    />
-                  )}
-                  <Icon className="relative h-4 w-4 shrink-0" />
-                  <span className="relative">{label}</span>
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
@@ -164,9 +161,9 @@ export function AppShell({
 
             <motion.div
               key={pathname}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              initial={{ opacity: 0.45 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.16, ease: "easeOut" }}
             >
               {children}
             </motion.div>

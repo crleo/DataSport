@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { Check, Download, Pencil, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Activity, Check, Download, Pencil, Trash2 } from "lucide-react";
 import type { WorkoutRow } from "@/db/schema";
 import { SPORT_LABELS } from "@/lib/schemas/settings";
 import type { StrengthSet, WorkoutAnalyticsData, WorkoutStep } from "@/lib/schemas/workout";
@@ -62,19 +63,16 @@ export function WorkoutDetailSheet({
     if (res.ok) onClose();
   }
 
+  const statusLabel =
+    workout.status === "completed" ? "Réalisée" : workout.status === "skipped" ? "Annulée" : "Planifiée";
+
   return (
     <Sheet open={Boolean(workout)} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="space-y-4">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2">
             <Badge>{SPORT_LABELS[workout.sport]}</Badge>
-            <Badge variant={workout.status === "completed" ? "success" : "secondary"}>
-              {workout.status === "completed"
-                ? "Réalisée"
-                : workout.status === "skipped"
-                  ? "Annulée"
-                  : "Planifiée"}
-            </Badge>
+            <Badge variant={workout.status === "completed" ? "success" : "secondary"}>{statusLabel}</Badge>
             <span className="text-xs text-muted-foreground">{workout.date}</span>
           </div>
           <SheetTitle>{workout.title}</SheetTitle>
@@ -83,20 +81,11 @@ export function WorkoutDetailSheet({
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
           <div className="rounded-lg bg-secondary/50 p-2.5">
             <p className="text-muted-foreground">Durée</p>
-            <p className="font-semibold text-sm">
-              {formatDuration(workout.durationSec ?? workout.plannedDurationSec)}
-            </p>
-            {workout.plannedDurationSec && workout.durationSec ? (
-              <p className="text-[10px] text-muted-foreground">
-                Prévu : {formatDuration(workout.plannedDurationSec)}
-              </p>
-            ) : null}
+            <p className="font-semibold text-sm">{formatDuration(workout.durationSec ?? workout.plannedDurationSec)}</p>
           </div>
           <div className="rounded-lg bg-secondary/50 p-2.5">
             <p className="text-muted-foreground">Distance</p>
-            <p className="font-semibold text-sm">
-              {((workout.distanceM ?? workout.plannedDistanceM ?? 0) / 1000).toFixed(1)} km
-            </p>
+            <p className="font-semibold text-sm">{((workout.distanceM ?? workout.plannedDistanceM ?? 0) / 1000).toFixed(1)} km</p>
           </div>
           <div className="rounded-lg bg-secondary/50 p-2.5">
             <p className="text-muted-foreground">TSS / IF</p>
@@ -110,9 +99,7 @@ export function WorkoutDetailSheet({
             <p className="font-semibold text-sm">
               {workout.avgHr ? `${Math.round(workout.avgHr)} bpm` : "—"}
               {workout.normalizedPowerW ? ` · ${Math.round(workout.normalizedPowerW)}W` : ""}
-              {workout.sport === "run" && workout.avgPaceSecKm
-                ? ` · ${formatPace(workout.avgPaceSecKm)}`
-                : ""}
+              {workout.sport === "run" && workout.avgPaceSecKm ? ` · ${formatPace(workout.avgPaceSecKm)}` : ""}
             </p>
           </div>
         </div>
@@ -225,6 +212,14 @@ export function WorkoutDetailSheet({
             Supprimer
           </Button>
           <div className="flex flex-wrap gap-2">
+            {workout.status === "completed" && (
+              <Button asChild size="sm" variant="default">
+                <Link href={`/workouts/${workout.id}`} onClick={onClose}>
+                  <Activity className="h-3.5 w-3.5" />
+                  Analyse complète
+                </Link>
+              </Button>
+            )}
             {workout.status === "planned" && (
               <Button size="sm" variant="secondary" onClick={onQuickComplete} disabled={completing}>
                 <Check className="h-3.5 w-3.5" />
@@ -234,10 +229,10 @@ export function WorkoutDetailSheet({
             <Button asChild variant="outline" size="sm">
               <a href={`/api/workouts/${workout.id}/export-fit`}>
                 <Download className="h-3.5 w-3.5" />
-                Export .fit
+                .fit
               </a>
             </Button>
-            <Button size="sm" onClick={() => onEdit(workout)}>
+            <Button size="sm" variant="outline" onClick={() => onEdit(workout)}>
               <Pencil className="h-3.5 w-3.5" />
               Modifier
             </Button>

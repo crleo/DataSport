@@ -14,8 +14,13 @@ import {
   type ThresholdSnapshot,
 } from "@/lib/physiology/zones";
 import { clamp, roundTo } from "@/lib/utils";
+import type { SessionDynamicsSummary } from "@/lib/import/types";
+import {
+  computeBiomechanicsAndDurability,
+  resolveDominantZone,
+} from "@/lib/physiology/biomechanics";
 
-export const WORKOUT_ANALYTICS_VERSION = 2;
+export const WORKOUT_ANALYTICS_VERSION = 3;
 
 /** Computes Coggan Normalized Power (30s rolling mean ^ 4 -> mean -> 4th root). */
 export function computeNormalizedPower(
@@ -319,17 +324,41 @@ export function computeAerobicDecoupling(
   };
 }
 
-/** Pre-computes WorkoutAnalyticsData (3-zone distribution, decoupling, mechanical/neuro load). */
+/** Pre-computes WorkoutAnalyticsData (3-zone distribution, decoupling, biomechanics, economy, durability). */
 export function computeWorkoutAnalytics(params: {
   sport: SportType;
   durationSec: number;
+  distanceM?: number | null;
   avgHr?: number | null;
+  avgPaceSecKm?: number | null;
+  ngpSecKm?: number | null;
+  avgPowerW?: number | null;
+  normalizedPowerW?: number | null;
+  avgCadence?: number | null;
+  weightKg?: number | null;
   streams?: WorkoutStreamsData | null;
+  sessionDynamics?: SessionDynamicsSummary | null;
   steps?: WorkoutStep[] | null;
   strengthSets?: StrengthSet[] | null;
   thresholds: ThresholdSnapshot;
 }): WorkoutAnalyticsData {
-  const { sport, durationSec, avgHr, streams, steps, strengthSets, thresholds } = params;
+  const {
+    sport,
+    durationSec,
+    distanceM,
+    avgHr,
+    avgPaceSecKm,
+    ngpSecKm,
+    avgPowerW,
+    normalizedPowerW,
+    avgCadence,
+    weightKg,
+    streams,
+    sessionDynamics,
+    steps,
+    strengthSets,
+    thresholds,
+  } = params;
   const zoneSec = { z1: 0, z2: 0, z3: 0 };
   let zoneSource: WorkoutAnalyticsData["zoneSource"] = "none";
 
@@ -394,6 +423,24 @@ export function computeWorkoutAnalytics(params: {
 
   const strength = computeStrengthSummary(strengthSets);
   const neuromuscularMin = roundTo(zoneSec.z3 / 60 + strength.heavySets * 1.5, 1);
+  const dominantZone = resolveDominantZone(zoneSec);
+
+  const { biomechanics, economy, durability } = computeBiomechanicsAndDurability({
+    sport,
+    durationSec,
+    distanceM,
+    avgHr,
+    avgPaceSecKm,
+    ngpSecKm,
+    avgPowerW,
+    normalizedPowerW,
+    avgCadence,
+    weightKg,
+    decouplingPct,
+    efficiencyFactor,
+    streams,
+    sessionDynamics,
+  });
 
   return {
     version: WORKOUT_ANALYTICS_VERSION,
@@ -403,10 +450,14 @@ export function computeWorkoutAnalytics(params: {
       z3: Math.round(zoneSec.z3),
     },
     zoneSource,
+    dominantZone,
     decouplingPct,
     efficiencyFactor,
     mechanicalTonnageKg: strength.tonnageKg,
     heavyStrengthSets: strength.heavySets,
     neuromuscularMin,
+    biomechanics,
+    economy,
+    durability,
   };
 }

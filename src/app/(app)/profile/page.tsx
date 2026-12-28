@@ -4,7 +4,6 @@ import { getProfilePageData } from "@/db/queries/profile";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProfileOverviewCard } from "@/components/profile/ProfileOverviewCard";
-import { ProfileRecordsCard } from "@/components/profile/ProfileRecordsCard";
 import { ProfileTab } from "@/components/settings/ProfileTab";
 import { ZonesThresholdsTab } from "@/components/settings/ZonesThresholdsTab";
 import { ThresholdHistoryList } from "@/components/settings/ThresholdHistoryList";
@@ -17,8 +16,7 @@ export default async function ProfilePage({
   searchParams: Promise<{ tab?: string }>;
 }) {
   const params = await searchParams;
-  const defaultTab =
-    params.tab === "zones" || params.tab === "metrics" ? params.tab : "records";
+  const defaultTab = params.tab === "metrics" ? "metrics" : "zones";
   const data = await getProfilePageData();
 
   return (
@@ -48,17 +46,9 @@ export default async function ProfilePage({
 
       <Tabs defaultValue={defaultTab} className="w-full">
         <TabsList className="flex flex-wrap h-auto">
-          <TabsTrigger value="records">Records personnels (PRs)</TabsTrigger>
           <TabsTrigger value="zones">Zones &amp; Seuils 3Z</TabsTrigger>
           <TabsTrigger value="metrics">Métriques &amp; Objectif</TabsTrigger>
         </TabsList>
-
-        <TabsContent value="records">
-          <ProfileRecordsCard
-            records={data.records}
-            suggestions={data.suggestions}
-          />
-        </TabsContent>
 
         <TabsContent value="zones" className="space-y-4">
           <ZonesThresholdsTab profile={data.profile} />

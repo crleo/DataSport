@@ -99,6 +99,25 @@ export const wellnessFormSchema = z.object({
   notes: z.string().max(500).optional().nullable(),
 });
 
+export const workoutLapSchema = z.object({
+  index: z.number().int().positive(),
+  startSec: z.number().nonnegative(),
+  durationSec: z.number().nonnegative(),
+  distanceM: z.number().nullable(),
+  avgHr: z.number().nullable(),
+  maxHr: z.number().nullable(),
+  avgPaceSecKm: z.number().nullable(),
+  avgPowerW: z.number().nullable(),
+  avgCadence: z.number().nullable(),
+  avgStrideLengthM: z.number().nullable(),
+  avgVerticalOscCm: z.number().nullable(),
+  avgVerticalRatioPct: z.number().nullable(),
+  avgGctMs: z.number().nullable(),
+  elevationGainM: z.number().nullable(),
+});
+
+export type WorkoutLapData = z.infer<typeof workoutLapSchema>;
+
 export const workoutStreamsSchema = z.object({
   t: z.array(z.number()),
   hr: z.array(z.number().nullable()).optional(),
@@ -107,9 +126,69 @@ export const workoutStreamsSchema = z.object({
   speed: z.array(z.number().nullable()).optional(),
   elev: z.array(z.number().nullable()).optional(),
   cadence: z.array(z.number().nullable()).optional(),
+  strideLengthM: z.array(z.number().nullable()).optional(),
+  verticalOscCm: z.array(z.number().nullable()).optional(),
+  verticalRatioPct: z.array(z.number().nullable()).optional(),
+  gctMs: z.array(z.number().nullable()).optional(),
+  gctBalancePct: z.array(z.number().nullable()).optional(),
+  lrBalancePct: z.array(z.number().nullable()).optional(),
+  tempC: z.array(z.number().nullable()).optional(),
+  laps: z.array(workoutLapSchema).optional(),
 });
 
 export type WorkoutStreamsData = z.infer<typeof workoutStreamsSchema>;
+
+export const workoutBiomechanicsSchema = z.object({
+  avgCadenceSpm: z.number().nullable(),
+  avgStrideLengthM: z.number().nullable(),
+  strideLengthSource: z.enum(["fit", "computed", "none"]),
+  avgVerticalOscCm: z.number().nullable(),
+  avgVerticalRatioPct: z.number().nullable(),
+  avgGctMs: z.number().nullable(),
+  avgGctBalancePct: z.number().nullable(),
+  avgRunningPowerW: z.number().nullable(),
+  avgBikeCadenceRpm: z.number().nullable(),
+  avgLrBalancePct: z.number().nullable(),
+  variabilityIndex: z.number().nullable(),
+  avgTempC: z.number().nullable(),
+});
+
+export type WorkoutBiomechanicsData = z.infer<typeof workoutBiomechanicsSchema>;
+
+export const workoutEconomySchema = z.object({
+  beatsPerKm: z.number().nullable(),
+  runningEconomyIndex: z.number().nullable(),
+  runningCostWPerKgMs: z.number().nullable(),
+  cyclingEfWPerBpm: z.number().nullable(),
+  bikeWPerKg: z.number().nullable(),
+});
+
+export type WorkoutEconomyData = z.infer<typeof workoutEconomySchema>;
+
+export const workoutDurabilitySchema = z.object({
+  score: z.number().nullable(),
+  isLongSession: z.boolean(),
+  firstHalfAvgHr: z.number().nullable(),
+  secondHalfAvgHr: z.number().nullable(),
+  hrDriftPct: z.number().nullable(),
+  firstHalfPaceSecKm: z.number().nullable(),
+  secondHalfPaceSecKm: z.number().nullable(),
+  paceDriftPct: z.number().nullable(),
+  firstHalfPowerW: z.number().nullable(),
+  secondHalfPowerW: z.number().nullable(),
+  powerDriftPct: z.number().nullable(),
+  firstHalfCadence: z.number().nullable(),
+  secondHalfCadence: z.number().nullable(),
+  cadenceDriftPct: z.number().nullable(),
+  firstHalfStrideM: z.number().nullable(),
+  secondHalfStrideM: z.number().nullable(),
+  strideDriftPct: z.number().nullable(),
+  firstHalfGctMs: z.number().nullable(),
+  secondHalfGctMs: z.number().nullable(),
+  gctDriftPct: z.number().nullable(),
+});
+
+export type WorkoutDurabilityData = z.infer<typeof workoutDurabilitySchema>;
 
 export const workoutAnalyticsSchema = z.object({
   version: z.number().int(),
@@ -119,11 +198,15 @@ export const workoutAnalyticsSchema = z.object({
     z3: z.number().nonnegative(),
   }),
   zoneSource: z.enum(["power", "pace", "hr", "structure", "none"]),
+  dominantZone: z.enum(ZONE_VALUES).optional(),
   decouplingPct: z.number().nullable(),
   efficiencyFactor: z.number().nullable(),
   mechanicalTonnageKg: z.number().nonnegative(),
   heavyStrengthSets: z.number().int().nonnegative(),
   neuromuscularMin: z.number().nonnegative(),
+  biomechanics: workoutBiomechanicsSchema.optional(),
+  economy: workoutEconomySchema.optional(),
+  durability: workoutDurabilitySchema.optional(),
 });
 
 export type WorkoutAnalyticsData = z.infer<typeof workoutAnalyticsSchema>;

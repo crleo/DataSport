@@ -10,10 +10,14 @@ import {
   computeZoneDistribution,
   extractDecouplingHistory,
 } from "@/lib/physiology/analytics";
+import { WORKOUT_ANALYTICS_VERSION } from "@/lib/physiology/metrics";
+import {
+  extractBikeLabSeries,
+  extractRunLabSeries,
+} from "@/lib/physiology/labs";
 import {
   computeThresholdSuggestions,
   detectInterferenceConflicts,
-  extractPersonalRecords,
 } from "@/lib/physiology/records";
 import { computeRedsRadar } from "@/lib/nutrition/reds-radar";
 import { computeDejForDateRange } from "./nutrition";
@@ -60,9 +64,13 @@ export async function getAnalyticsPageData(rangeParam?: string) {
   const load3d7 = computeLoad3d(allWorkouts, today, 7);
   const load3d28 = computeLoad3d(allWorkouts, today, 28);
   const decoupling = extractDecouplingHistory(allWorkouts, 12);
-  const records = extractPersonalRecords(allWorkouts);
   const thresholdSuggestions = computeThresholdSuggestions(allWorkouts, profile);
   const interferenceConflicts = detectInterferenceConflicts(allWorkouts);
+  const runLab = extractRunLabSeries(allWorkouts, today, historyDays);
+  const bikeLab = extractBikeLabSeries(allWorkouts, today, historyDays, profile.weightKg);
+  const outdatedAnalyticsCount = allWorkouts.filter(
+    (w) => w.status === "completed" && w.analyticsVersion < WORKOUT_ANALYTICS_VERSION
+  ).length;
 
   const redsRadar = computeRedsRadar({
     profile,
@@ -82,9 +90,11 @@ export async function getAnalyticsPageData(rangeParam?: string) {
     load3d7,
     load3d28,
     decoupling,
-    records,
     thresholdSuggestions,
     interferenceConflicts,
     redsRadar,
+    runLab,
+    bikeLab,
+    outdatedAnalyticsCount,
   };
 }

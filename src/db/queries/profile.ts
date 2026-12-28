@@ -1,10 +1,6 @@
 import { desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { dailyWellness, workouts } from "@/db/schema";
-import {
-  computeThresholdSuggestions,
-  extractPersonalRecords,
-} from "@/lib/physiology/records";
 import { todayIso } from "@/lib/date";
 import { getOrCreateProfile, getThresholdHistory } from "./settings";
 
@@ -14,7 +10,7 @@ export async function getProfilePageData() {
     getOrCreateProfile(),
     getThresholdHistory(),
     db
-      .select()
+      .select({ id: workouts.id })
       .from(workouts)
       .where(eq(workouts.status, "completed"))
       .all(),
@@ -27,16 +23,12 @@ export async function getProfilePageData() {
       .get(),
   ]);
 
-  const records = extractPersonalRecords(completedWorkouts);
-  const suggestions = computeThresholdSuggestions(completedWorkouts, profile);
   const currentWeightKg = latestWeightRow?.weightKg ?? profile.weightKg;
 
   return {
     today,
     profile,
     history,
-    records,
-    suggestions,
     currentWeightKg,
     latestWeightDate: latestWeightRow?.date ?? null,
     totalCompletedWorkouts: completedWorkouts.length,

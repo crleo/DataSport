@@ -1,6 +1,16 @@
 import type { SportType } from "@/lib/schemas/settings";
 import type { WorkoutStreamsData } from "@/lib/schemas/workout";
 
+export interface SessionDynamicsSummary {
+  avgStepLengthM?: number | null;
+  avgVerticalOscCm?: number | null;
+  avgVerticalRatioPct?: number | null;
+  avgGctMs?: number | null;
+  avgGctBalancePct?: number | null;
+  avgLrBalancePct?: number | null;
+  avgTempC?: number | null;
+}
+
 export interface ParsedActivity {
   sport: SportType;
   date: string; // YYYY-MM-DD
@@ -17,6 +27,7 @@ export interface ParsedActivity {
   avgCadence: number | null;
   caloriesKcal: number | null;
   streams: WorkoutStreamsData | null;
+  sessionDynamics?: SessionDynamicsSummary | null;
 }
 
 export function mapRawSport(raw: string | number | undefined | null): SportType {

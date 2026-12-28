@@ -3,6 +3,7 @@ import { getAnalyticsPageData } from "@/db/queries/analytics";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { RingGauge } from "@/components/ui/ring-gauge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PmcChart } from "@/components/analytics/PmcChart";
 import { WeeklyComparisonCard } from "@/components/analytics/WeeklyComparisonCard";
 import { VolumeChart } from "@/components/analytics/VolumeChart";
@@ -11,108 +12,123 @@ import { DecouplingCard } from "@/components/analytics/DecouplingCard";
 import { Load3dFosterCard } from "@/components/analytics/Load3dFosterCard";
 import { RecordsAndConflictsCard } from "@/components/analytics/RecordsAndConflictsCard";
 import { RedsRadarCard } from "@/components/nutrition/RedsRadarCard";
+import { RunLabPanel } from "@/components/analytics/RunLabPanel";
+import { BikeLabPanel } from "@/components/analytics/BikeLabPanel";
+import { RecomputeAnalyticsButton } from "@/components/analytics/RecomputeAnalyticsButton";
 
 export const dynamic = "force-dynamic";
 
 export default async function AnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string }>;
+  searchParams: Promise<{ range?: string; tab?: string }>;
 }) {
   const params = await searchParams;
-  const activeRange = params.range === "28d" || params.range === "180d" ? params.range : "90d";
+  const activeRange = params.range === "180d" ? "180d" : params.range === "28d" ? "28d" : "90d";
+  const defaultTab =
+    params.tab === "run" || params.tab === "bike" ? params.tab : "global";
   const data = await getAnalyticsPageData(activeRange);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-bold tracking-tight">Analyse &amp; Volume</h1>
+        <div>
+          <p className="text-[10.5px] font-bold uppercase tracking-widest text-[#7f6eb8] dark:text-[#c4b5fd]">
+            Data Science &amp; Physiologie
+          </p>
+          <h1 className="text-xl font-extrabold tracking-tight">Analyse &amp; Labo</h1>
+        </div>
 
-        <div className="flex items-center gap-1">
-          {(["28d", "90d", "180d"] as const).map((r) => (
-            <Button
-              key={r}
-              asChild
-              size="sm"
-              variant={activeRange === r ? "default" : "outline"}
-            >
-              <Link href={`/analytics?range=${r}`}>{r.replace("d", "j")}</Link>
-            </Button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <RecomputeAnalyticsButton outdatedCount={data.outdatedAnalyticsCount} />
+          <div className="inline-flex items-center gap-1">
+            {(["28d", "90d", "180d"] as const).map((r) => (
+              <Button
+                key={r}
+                asChild
+                size="sm"
+                variant={activeRange === r ? "default" : "outline"}
+              >
+                <Link href={`/analytics?range=${r}`}>{r.replace("d", "j")}</Link>
+              </Button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Whoop-style circular overview strip */}
-      <Card>
-        <CardContent className="p-3 sm:p-4 grid grid-cols-3 gap-2 items-center">
-          <RingGauge
-            value={Math.min(100, data.pmc.current.ctl)}
-            max={100}
-            size={92}
-            valueText={`${Math.round(data.pmc.current.ctl)}`}
-            sublabel={`ATL ${Math.round(data.pmc.current.atl)}`}
-            label="Forme (CTL)"
+      <Tabs defaultValue={defaultTab} className="w-full">
+        <TabsList className="flex flex-wrap h-auto">
+          <TabsTrigger value="global">Vue globale</TabsTrigger>
+          <TabsTrigger value="run">Labo Course ({data.runLab.length})</TabsTrigger>
+          <TabsTrigger value="bike">Labo Vélo ({data.bikeLab.length})</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="global" className="space-y-4">
+          <Card className="matte-hero">
+            <CardContent className="p-3.5 sm:p-5 grid grid-cols-3 gap-2 items-center">
+              <RingGauge
+                value={Math.min(100, data.pmc.current.ctl)}
+                max={100}
+                size={94}
+                valueText={`${Math.round(data.pmc.current.ctl)}`}
+                sublabel={`ATL ${Math.round(data.pmc.current.atl)}`}
+                label="Forme (CTL)"
+              />
+              <RingGauge
+                value={Math.max(0, Math.min(100, 50 + data.pmc.current.tsb * 1.5))}
+                max={100}
+                size={94}
+                valueText={`${data.pmc.current.tsb >= 0 ? "+" : ""}${Math.round(data.pmc.current.tsb)}`}
+                sublabel={data.pmc.current.acwr != null ? `ACWR ${data.pmc.current.acwr}` : "ACWR —"}
+                label="Fraîcheur (TSB)"
+                tone={
+                  data.pmc.current.tsb < -25
+                    ? "alert"
+                    : data.pmc.current.tsb >= 0
+                      ? "good"
+                      : "yellow"
+                }
+              />
+              <RingGauge
+                value={data.zones.d28.z1Pct}
+                max={100}
+                size={94}
+                valueText={`${Math.round(data.zones.d28.z1Pct)}%`}
+                sublabel={data.zones.d28.tidModel}
+                label="Base Z1 (28j)"
+                tone={data.zones.d28.z1Pct >= 75 ? "good" : "neutral"}
+              />
+            </CardContent>
+          </Card>
+
+          <WeeklyComparisonCard buckets={data.weeklyVolume} />
+          <PmcChart series={data.pmc.series} current={data.pmc.current} today={data.today} />
+          <VolumeChart buckets={data.weeklyVolume} />
+
+          <div className="grid gap-4 lg:grid-cols-2">
+            <ZoneDistributionCard d7={data.zones.d7} d28={data.zones.d28} d90={data.zones.d90} />
+            <Load3dFosterCard foster={data.foster} load7={data.load3d7} load28={data.load3d28} />
+          </div>
+
+          <RecordsAndConflictsCard
+            suggestions={data.thresholdSuggestions}
+            conflicts={data.interferenceConflicts}
           />
-          <RingGauge
-            value={Math.max(0, Math.min(100, 50 + data.pmc.current.tsb * 1.5))}
-            max={100}
-            size={92}
-            valueText={`${data.pmc.current.tsb >= 0 ? "+" : ""}${Math.round(data.pmc.current.tsb)}`}
-            sublabel={data.pmc.current.acwr != null ? `ACWR ${data.pmc.current.acwr}` : "ACWR —"}
-            label="Fraîcheur (TSB)"
-            tone={
-              data.pmc.current.tsb < -25
-                ? "alert"
-                : data.pmc.current.tsb >= 0
-                  ? "good"
-                  : "warn"
-            }
-          />
-          <RingGauge
-            value={data.zones.d28.z1Pct}
-            max={100}
-            size={92}
-            valueText={`${Math.round(data.zones.d28.z1Pct)}%`}
-            sublabel={data.zones.d28.tidModel}
-            label="Base Z1 (28j)"
-            tone={data.zones.d28.z1Pct >= 75 ? "good" : "neutral"}
-          />
-        </CardContent>
-      </Card>
 
-      <WeeklyComparisonCard buckets={data.weeklyVolume} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <DecouplingCard points={data.decoupling} />
+            <RedsRadarCard report={data.redsRadar} />
+          </div>
+        </TabsContent>
 
-      <PmcChart
-        series={data.pmc.series}
-        current={data.pmc.current}
-        today={data.today}
-      />
+        <TabsContent value="run">
+          <RunLabPanel points={data.runLab} />
+        </TabsContent>
 
-      <VolumeChart buckets={data.weeklyVolume} />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <ZoneDistributionCard
-          d7={data.zones.d7}
-          d28={data.zones.d28}
-          d90={data.zones.d90}
-        />
-        <Load3dFosterCard
-          foster={data.foster}
-          load7={data.load3d7}
-          load28={data.load3d28}
-        />
-      </div>
-
-      <RecordsAndConflictsCard
-        records={data.records}
-        suggestions={data.thresholdSuggestions}
-        conflicts={data.interferenceConflicts}
-      />
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <DecouplingCard points={data.decoupling} />
-        <RedsRadarCard report={data.redsRadar} />
-      </div>
+        <TabsContent value="bike">
+          <BikeLabPanel points={data.bikeLab} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
