@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Performance endurance 3 zones, suivi métabolique DEJ, plans GPX et Coach IA.",
     start_url: "/",
     display: "standalone",
-    background_color: "#060709",
-    theme_color: "#060709",
+    background_color: "#0b0b10",
+    theme_color: "#0b0b10",
     orientation: "portrait-primary",
     icons: [
       {
