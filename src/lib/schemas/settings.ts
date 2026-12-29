@@ -31,6 +31,9 @@ export const dejConstantsOverrideSchema = z
     margariaNetKcalPerKgKm: z.number().min(0.5).max(1.5).optional(),
     runStepsPerKm: z.number().min(600).max(1600).optional(),
     walkStepsPerMin: z.number().min(60).max(160).optional(),
+    bikeMassKg: z.number().min(4).max(25).optional(),
+    bikeCrr: z.number().min(0.002).max(0.02).optional(),
+    bikeCdA: z.number().min(0.18).max(0.6).optional(),
   })
   .strict();
 

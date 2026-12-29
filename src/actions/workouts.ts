@@ -23,6 +23,7 @@ import {
   estimateWorkoutFromSteps,
   WORKOUT_ANALYTICS_VERSION,
 } from "@/lib/physiology/metrics";
+import { computeInternalWorkoutEnergy } from "@/lib/nutrition/dej-engine";
 import { addDays, getWeekDates } from "@/lib/date";
 import type { SportType } from "@/lib/schemas/settings";
 
@@ -116,6 +117,27 @@ export async function upsertWorkoutAction(
     thresholds,
   });
 
+  const internalEnergy =
+    d.status === "completed" && durationSec && durationSec > 0
+      ? computeInternalWorkoutEnergy({
+          sport: d.sport,
+          date: d.date,
+          title: d.title,
+          durationSec,
+          distanceM,
+          elevationGainM: d.elevationGainM ?? null,
+          avgHr: d.avgHr ?? null,
+          avgPowerW: d.avgPowerW ?? null,
+          rpe: d.rpe ?? null,
+          strengthSetsJson: strengthSets ? JSON.stringify(strengthSets) : null,
+          profile,
+        })
+      : null;
+  if (internalEnergy) analytics.energy = internalEnergy;
+  const computedCaloriesKcal = internalEnergy
+    ? Math.round(internalEnergy.netKcal)
+    : null;
+
   const now = new Date().toISOString();
   const id = d.id || crypto.randomUUID();
 
@@ -144,6 +166,7 @@ export async function upsertWorkoutAction(
         trimp,
         rpe: d.rpe ?? null,
         srpe,
+        ...(computedCaloriesKcal != null ? { caloriesKcal: computedCaloriesKcal } : {}),
         strengthSetsJson: strengthSets ? JSON.stringify(strengthSets) : null,
         analyticsVersion: WORKOUT_ANALYTICS_VERSION,
         analyticsJson: JSON.stringify(analytics),
@@ -177,6 +200,7 @@ export async function upsertWorkoutAction(
         trimp,
         rpe: d.rpe ?? null,
         srpe,
+        ...(computedCaloriesKcal != null ? { caloriesKcal: computedCaloriesKcal } : {}),
         strengthSetsJson: strengthSets ? JSON.stringify(strengthSets) : null,
         analyticsVersion: WORKOUT_ANALYTICS_VERSION,
         analyticsJson: JSON.stringify(analytics),
@@ -475,9 +499,28 @@ export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActio
       thresholds,
     });
 
+    const internalEnergy = computeInternalWorkoutEnergy({
+      sport: w.sport,
+      date: w.date,
+      title: w.title,
+      durationSec: w.durationSec ?? w.plannedDurationSec ?? 0,
+      movingDurationSec: w.movingDurationSec,
+      distanceM: w.distanceM,
+      elevationGainM: w.elevationGainM,
+      avgHr: w.avgHr,
+      avgPowerW: w.avgPowerW,
+      workKj: w.workKj,
+      rpe: w.rpe,
+      strengthSetsJson: w.strengthSetsJson,
+      streams,
+      profile,
+    });
+    if (internalEnergy) analytics.energy = internalEnergy;
+
     await db
       .update(workouts)
       .set({
+        ...(internalEnergy ? { caloriesKcal: Math.round(internalEnergy.netKcal) } : {}),
         analyticsVersion: WORKOUT_ANALYTICS_VERSION,
         analyticsJson: JSON.stringify(analytics),
       })
@@ -488,9 +531,10 @@ export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActio
 
   revalidatePath("/");
   revalidatePath("/calendar");
+  revalidatePath("/nutrition");
   revalidatePath("/analytics");
   return {
     ok: true,
-    message: `${updatedCount} séance(s) recalculée(s) avec le moteur biomécanique v${WORKOUT_ANALYTICS_VERSION}.`,
+    message: `${updatedCount} séance(s) recalculée(s) (calories internes + analyses v${WORKOUT_ANALYTICS_VERSION}).`,
   };
 }

@@ -14,6 +14,7 @@ import {
   computeWorkoutAnalytics,
   WORKOUT_ANALYTICS_VERSION,
 } from "@/lib/physiology/metrics";
+import { computeInternalWorkoutEnergy } from "@/lib/nutrition/dej-engine";
 import { computeFileHash, findDuplicateWorkout, findPlannedMatch } from "./dedup";
 import { parseFitBuffer, unpackActivityBuffer } from "./fit-parser";
 import { parseGpxXml, parseTcxXml } from "./xml-parser";
@@ -115,6 +116,27 @@ export async function ingestParsedActivity(
     thresholds,
   });
 
+  const internalEnergy = computeInternalWorkoutEnergy({
+    sport: activity.sport,
+    date: activity.date,
+    title: activity.title,
+    durationSec: activity.durationSec,
+    movingDurationSec: activity.movingDurationSec,
+    distanceM: activity.distanceM,
+    elevationGainM: activity.elevationGainM,
+    avgHr: activity.avgHr,
+    avgPowerW: activity.avgPowerW,
+    workKj: activity.workKj,
+    streams: activity.streams,
+    profile,
+  });
+  if (internalEnergy) {
+    analytics.energy = internalEnergy;
+  }
+  const resolvedCaloriesKcal = internalEnergy
+    ? Math.round(internalEnergy.netKcal)
+    : activity.caloriesKcal;
+
   // If duplicate exists: allow enriching it when re-importing a .fit with biomechanics/v3 upgrade
   if (existingDup) {
     const canEnrich =
@@ -138,6 +160,7 @@ export async function ingestParsedActivity(
         normalizedPowerW: npW ?? existingDup.normalizedPowerW,
         ngpSecKm: ngpSecKm ?? existingDup.ngpSecKm,
         avgPaceSecKm: avgPaceSecKm ?? existingDup.avgPaceSecKm,
+        caloriesKcal: resolvedCaloriesKcal ?? existingDup.caloriesKcal,
         analyticsVersion: WORKOUT_ANALYTICS_VERSION,
         analyticsJson: JSON.stringify(analytics),
         updatedAt: now,
@@ -232,7 +255,7 @@ export async function ingestParsedActivity(
         tss,
         intensityFactor,
         trimp,
-        caloriesKcal: activity.caloriesKcal,
+        caloriesKcal: resolvedCaloriesKcal,
         analyticsVersion: WORKOUT_ANALYTICS_VERSION,
         analyticsJson: JSON.stringify(analytics),
         source: meta.source,
@@ -267,7 +290,7 @@ export async function ingestParsedActivity(
         tss,
         intensityFactor,
         trimp,
-        caloriesKcal: activity.caloriesKcal,
+        caloriesKcal: resolvedCaloriesKcal,
         analyticsVersion: WORKOUT_ANALYTICS_VERSION,
         analyticsJson: JSON.stringify(analytics),
         source: meta.source,

@@ -103,6 +103,18 @@ export function WorkoutDetailSheet({
             </p>
           </div>
         </div>
+        {(analytics?.energy || workout.caloriesKcal) && (
+          <div className="rounded-lg border border-border/80 bg-secondary/30 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">
+              {analytics?.energy ? analytics.energy.method : "Calories estimées"}
+            </span>
+            <span className="font-semibold tabular-nums">
+              {analytics?.energy
+                ? `${Math.round(analytics.energy.netKcal)} kcal net (brut ${Math.round(analytics.energy.grossKcal)})`
+                : `${Math.round(workout.caloriesKcal ?? 0)} kcal`}
+            </span>
+          </div>
+        )}
 
         {analytics && totalZoneSec > 0 && (
           <div className="space-y-1.5">
@@ -115,21 +127,9 @@ export function WorkoutDetailSheet({
               )}
             </div>
             <div className="flex h-3 w-full overflow-hidden rounded-full bg-secondary">
-              <div
-                className="bg-[#6fb89c]"
-                style={{ width: `${(analytics.zoneSec.z1 / totalZoneSec) * 100}%` }}
-                title={`Z1: ${formatDuration(analytics.zoneSec.z1)}`}
-              />
-              <div
-                className="bg-[#e2cc8c]"
-                style={{ width: `${(analytics.zoneSec.z2 / totalZoneSec) * 100}%` }}
-                title={`Z2: ${formatDuration(analytics.zoneSec.z2)}`}
-              />
-              <div
-                className="bg-[#df7a88]"
-                style={{ width: `${(analytics.zoneSec.z3 / totalZoneSec) * 100}%` }}
-                title={`Z3: ${formatDuration(analytics.zoneSec.z3)}`}
-              />
+              <div className="bg-[#6fb89c]" style={{ width: `${(analytics.zoneSec.z1 / totalZoneSec) * 100}%` }} title={`Z1: ${formatDuration(analytics.zoneSec.z1)}`} />
+              <div className="bg-[#e2cc8c]" style={{ width: `${(analytics.zoneSec.z2 / totalZoneSec) * 100}%` }} title={`Z2: ${formatDuration(analytics.zoneSec.z2)}`} />
+              <div className="bg-[#df7a88]" style={{ width: `${(analytics.zoneSec.z3 / totalZoneSec) * 100}%` }} title={`Z3: ${formatDuration(analytics.zoneSec.z3)}`} />
             </div>
             <div className="flex justify-between text-[11px] text-muted-foreground">
               <span>Z1 {Math.round((analytics.zoneSec.z1 / totalZoneSec) * 100)}%</span>

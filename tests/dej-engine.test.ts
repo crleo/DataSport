@@ -276,26 +276,50 @@ describe("DEJ v4.1 Engine — Zero Double-Counting (precision 0.01 kcal)", () =>
     expect(Math.abs(res.sportNetKcal - expectedNet)).toBeLessThan(0.05);
   });
 
-  it("enforces bike strictly by Power (0 kcal + missingPower flag if completed ride has no watts)", () => {
-    const rideNoPower = makeWorkout({
+  it("uses Martin physics model on bike rides without power meter and flags missingPower only when no power/distance/HR", () => {
+    const ridePhysics = makeWorkout({
       sport: "bike",
       status: "completed",
       durationSec: 3600,
+      distanceM: 30000,
+      elevationGainM: 450,
       avgHr: 145,
       workKj: null,
       avgPowerW: null,
     });
-    const res = computeDailyDej({
+    const resPhysics = computeDailyDej({
       date: "2026-06-14",
       profile,
       weightKg: 70,
       rawSteps: 0,
-      workouts: [rideNoPower],
+      workouts: [ridePhysics],
       metActivities: [],
       entries: [],
     });
-    expect(res.sportNetKcal).toBe(0);
-    expect(res.workoutsBreakdown[0]?.missingPower).toBe(true);
+    expect(resPhysics.sportNetKcal).toBeGreaterThan(450);
+    expect(resPhysics.workoutsBreakdown[0]?.method).toContain("Physique Martin");
+
+    const rideNoData = makeWorkout({
+      sport: "bike",
+      status: "completed",
+      durationSec: 3600,
+      distanceM: null,
+      plannedDistanceM: null,
+      avgHr: null,
+      workKj: null,
+      avgPowerW: null,
+    });
+    const resEmpty = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 0,
+      workouts: [rideNoData],
+      metActivities: [],
+      entries: [],
+    });
+    expect(resEmpty.sportNetKcal).toBe(0);
+    expect(resEmpty.workoutsBreakdown[0]?.missingPower).toBe(true);
   });
 
   it("excludes cycling from MET compendium (17 non-cycling categories) and computes RED-S radar", () => {

@@ -59,7 +59,7 @@ export default async function WorkoutAnalysisPage({
       </div>
 
       {/* Primary KPI Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
         <div className="matte-card rounded-2xl border border-border/90 p-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Durée</p>
           <p className="text-lg font-extrabold tabular-nums mt-0.5">{formatDuration(dur)}</p>
@@ -91,7 +91,7 @@ export default async function WorkoutAnalysisPage({
             {workout.maxHr ? <span className="text-xs font-medium text-muted-foreground"> / {Math.round(workout.maxHr)}</span> : null}
           </p>
         </div>
-        <div className="matte-card rounded-2xl border border-border/90 p-3 col-span-2 sm:col-span-1">
+        <div className="matte-card rounded-2xl border border-border/90 p-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Charge / D+</p>
           <p className="text-lg font-extrabold tabular-nums mt-0.5">
             {workout.tss ? `${Math.round(workout.tss)} TSS` : "—"}
@@ -99,6 +99,21 @@ export default async function WorkoutAnalysisPage({
               <span className="text-xs font-medium text-muted-foreground"> · {Math.round(workout.elevationGainM)}m</span>
             ) : null}
           </p>
+        </div>
+        <div className="matte-card rounded-2xl border border-border/90 p-3">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Calories (interne)</p>
+          <p className="text-lg font-extrabold tabular-nums mt-0.5">
+            {analytics.energy
+              ? `${Math.round(analytics.energy.netKcal)} kcal`
+              : workout.caloriesKcal
+                ? `${Math.round(workout.caloriesKcal)} kcal`
+                : "—"}
+          </p>
+          {analytics.energy && (
+            <p className="text-[10px] text-muted-foreground truncate mt-0.5" title={analytics.energy.method}>
+              Brut {Math.round(analytics.energy.grossKcal)} · {analytics.energy.method}
+            </p>
+          )}
         </div>
       </div>
 

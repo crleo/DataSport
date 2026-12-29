@@ -9,6 +9,7 @@ import {
   computeWorkoutAnalytics,
   WORKOUT_ANALYTICS_VERSION,
 } from "@/lib/physiology/metrics";
+import { computeInternalWorkoutEnergy } from "@/lib/nutrition/dej-engine";
 import { computeAutoSplits, deriveStrideStreamM } from "@/lib/physiology/biomechanics";
 import {
   buildSessionDiagnosis,
@@ -78,6 +79,26 @@ export async function getWorkoutAnalysisData(workoutId: string) {
       streams,
       thresholds,
     });
+  }
+
+  if (!analytics.energy) {
+    const energy = computeInternalWorkoutEnergy({
+      sport: workout.sport,
+      date: workout.date,
+      title: workout.title,
+      durationSec: workout.durationSec ?? workout.plannedDurationSec ?? 0,
+      movingDurationSec: workout.movingDurationSec,
+      distanceM: workout.distanceM ?? workout.plannedDistanceM,
+      elevationGainM: workout.elevationGainM ?? workout.plannedElevationM,
+      avgHr: workout.avgHr,
+      avgPowerW: workout.avgPowerW,
+      workKj: workout.workKj,
+      rpe: workout.rpe,
+      strengthSetsJson: workout.strengthSetsJson,
+      streams,
+      profile,
+    });
+    if (energy) analytics = { ...analytics, energy };
   }
 
   // Ensure strideLengthM stream is populated for charting if computable

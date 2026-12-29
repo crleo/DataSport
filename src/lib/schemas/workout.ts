@@ -224,6 +224,28 @@ export const workoutCurvesSchema = z.object({
 
 export type WorkoutCurvesData = z.infer<typeof workoutCurvesSchema>;
 
+export const workoutEnergySchema = z.object({
+  netKcal: z.number().nonnegative(),
+  grossKcal: z.number().nonnegative(),
+  bmrDeductedKcal: z.number().nonnegative(),
+  method: z.string(),
+  source: z.enum([
+    "power_meter",
+    "cycling_physics_streams",
+    "cycling_physics_macro",
+    "run_minetti_streams",
+    "run_margaria_elev",
+    "keytel_hr",
+    "met",
+  ]),
+  estimatedWorkKj: z.number().nullable().optional(),
+  elevationBonusKcal: z.number().nullable().optional(),
+  equivalentFlatKm: z.number().nullable().optional(),
+  referenceWeightKg: z.number().positive().optional(),
+});
+
+export type WorkoutEnergyData = z.infer<typeof workoutEnergySchema>;
+
 export const workoutAnalyticsSchema = z.object({
   version: z.number().int(),
   zoneSec: z.object({
@@ -242,6 +264,7 @@ export const workoutAnalyticsSchema = z.object({
   economy: workoutEconomySchema.optional(),
   durability: workoutDurabilitySchema.optional(),
   curves: workoutCurvesSchema.optional(),
+  energy: workoutEnergySchema.optional(),
 });
 
 export type WorkoutAnalyticsData = z.infer<typeof workoutAnalyticsSchema>;

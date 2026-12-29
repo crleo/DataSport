@@ -201,7 +201,13 @@ export async function importStravaActivityById(
     return { ok: false, status: "error", message: msg, error: msg };
   }
   const a = await res.json();
-  const streams = await fetchStravaStreams(activityId, accessToken);
+  const hasRealPower = a.device_watts === true;
+  const rawStreams = await fetchStravaStreams(activityId, accessToken);
+  // Ignore Strava estimated power streams when no physical power meter was present
+  const streams =
+    rawStreams && !hasRealPower
+      ? { ...rawStreams, power: undefined }
+      : rawStreams;
 
   const startLocal = String(a.start_date_local ?? a.start_date ?? new Date().toISOString());
   const date = startLocal.slice(0, 10);
@@ -217,8 +223,12 @@ export async function importStravaActivityById(
       Number(a.total_elevation_gain) > 0 ? roundTo(Number(a.total_elevation_gain), 1) : null,
     avgHr: Number(a.average_heartrate) > 0 ? Number(a.average_heartrate) : null,
     maxHr: Number(a.max_heartrate) > 0 ? Number(a.max_heartrate) : null,
-    avgPowerW: Number(a.average_watts) > 0 ? Number(a.average_watts) : null,
-    workKj: Number(a.kilojoules) > 0 ? roundTo(Number(a.kilojoules), 1) : null,
+    avgPowerW:
+      hasRealPower && Number(a.average_watts) > 0 ? Number(a.average_watts) : null,
+    workKj:
+      hasRealPower && Number(a.kilojoules) > 0
+        ? roundTo(Number(a.kilojoules), 1)
+        : null,
     avgCadence: Number(a.average_cadence) > 0 ? Number(a.average_cadence) : null,
     caloriesKcal: Number(a.calories) > 0 ? Number(a.calories) : null,
     streams,

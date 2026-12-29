@@ -6,8 +6,17 @@ import type {
 } from "@/db/schema";
 import { completedYears } from "@/lib/date";
 import { dejConstantsOverrideSchema, type DejConstantsOverride } from "@/lib/schemas/settings";
-import type { StrengthSet } from "@/lib/schemas/workout";
+import type {
+  StrengthSet,
+  WorkoutAnalyticsData,
+  WorkoutEnergyData,
+  WorkoutStreamsData,
+} from "@/lib/schemas/workout";
 import { roundTo } from "@/lib/utils";
+import {
+  computeBikeInternalEnergy,
+  computeRunBiomechanicalEnergy,
+} from "./energy-models";
 
 export interface DejConstants {
   stepKcalPerKgKm: number;
@@ -19,6 +28,9 @@ export interface DejConstants {
   margariaNetKcalPerKgKm: number;
   runStepsPerKm: number;
   walkStepsPerMin: number;
+  bikeMassKg: number;
+  bikeCrr: number;
+  bikeCdA: number;
 }
 
 export const DEFAULT_DEJ_CONSTANTS: DejConstants = {
@@ -31,6 +43,9 @@ export const DEFAULT_DEJ_CONSTANTS: DejConstants = {
   margariaNetKcalPerKgKm: 0.9,
   runStepsPerKm: 1050,
   walkStepsPerMin: 110,
+  bikeMassKg: 9.0,
+  bikeCrr: 0.0045,
+  bikeCdA: 0.34,
 };
 
 export function resolveDejConstants(rawJson: string | null | undefined): DejConstants {
@@ -50,6 +65,9 @@ export function resolveDejConstants(rawJson: string | null | undefined): DejCons
         o.margariaNetKcalPerKgKm ?? DEFAULT_DEJ_CONSTANTS.margariaNetKcalPerKgKm,
       runStepsPerKm: o.runStepsPerKm ?? DEFAULT_DEJ_CONSTANTS.runStepsPerKm,
       walkStepsPerMin: o.walkStepsPerMin ?? DEFAULT_DEJ_CONSTANTS.walkStepsPerMin,
+      bikeMassKg: o.bikeMassKg ?? DEFAULT_DEJ_CONSTANTS.bikeMassKg,
+      bikeCrr: o.bikeCrr ?? DEFAULT_DEJ_CONSTANTS.bikeCrr,
+      bikeCdA: o.bikeCdA ?? DEFAULT_DEJ_CONSTANTS.bikeCdA,
     };
   } catch {
     return DEFAULT_DEJ_CONSTANTS;
@@ -122,6 +140,16 @@ function inferStrengthMet(workout: WorkoutRow): { met: number; epocFactor: numbe
   return { met: 3.5, epocFactor: 1.0, label: "Muscu Haut Modérée (3.5 MET)" };
 }
 
+function parseCachedEnergy(rawJson: string | null | undefined): WorkoutEnergyData | null {
+  if (!rawJson) return null;
+  try {
+    const parsed = JSON.parse(rawJson) as WorkoutAnalyticsData;
+    return parsed?.energy ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Computes NET energy expenditure (Gross - BMR_h * duration_h) for a single workout. */
 export function computeWorkoutNetEnergy(params: {
   workout: WorkoutRow;
@@ -132,6 +160,7 @@ export function computeWorkoutNetEnergy(params: {
   cyclingEfficiency: number;
   ftpWatts: number;
   constants: DejConstants;
+  streams?: WorkoutStreamsData | null;
 }): WorkoutEnergyBreakdown | null {
   const {
     workout,
@@ -142,6 +171,7 @@ export function computeWorkoutNetEnergy(params: {
     cyclingEfficiency,
     ftpWatts,
     constants,
+    streams,
   } = params;
   if (workout.status === "skipped") return null;
 
@@ -154,10 +184,14 @@ export function computeWorkoutNetEnergy(params: {
   const durationMin = durationSec / 60;
   const hours = durationSec / 3600;
   const bmrDeducted = bmrPerHour * hours;
-  const distanceKm =
-    ((isCompleted
-      ? (workout.distanceM ?? workout.plannedDistanceM)
-      : workout.plannedDistanceM) ?? 0) / 1000;
+  const distanceM = isCompleted
+    ? (workout.distanceM ?? workout.plannedDistanceM)
+    : workout.plannedDistanceM;
+  const distanceKm = (distanceM ?? 0) / 1000;
+  const elevationGainM = isCompleted
+    ? (workout.elevationGainM ?? workout.plannedElevationM)
+    : workout.plannedElevationM;
+  const cachedEnergy = !streams ? parseCachedEnergy(workout.analyticsJson) : null;
 
   let grossKcal = 0;
   let netKcal = 0;
@@ -171,61 +205,107 @@ export function computeWorkoutNetEnergy(params: {
         ? Math.round(distanceKm * constants.runStepsPerKm)
         : Math.round(durationMin * 165);
 
-    const hasDist = distanceKm > 0.1;
-    const hasHr = Boolean(workout.avgHr && workout.avgHr > 80);
-
-    const margariaNet = hasDist
-      ? constants.margariaNetKcalPerKgKm * weightKg * distanceKm
-      : null;
-    const keytelGross = hasHr
-      ? computeKeytelGrossKcalMin({
-          avgHr: workout.avgHr!,
-          weightKg,
-          ageYears,
-          sex,
-        }) * durationMin
-      : null;
-    const keytelNet = keytelGross != null ? Math.max(0, keytelGross - bmrDeducted) : null;
-
-    if (margariaNet != null && keytelNet != null) {
-      netKcal = (margariaNet + keytelNet) / 2;
+    if (
+      isCompleted &&
+      !streams &&
+      cachedEnergy?.source === "run_minetti_streams" &&
+      cachedEnergy.equivalentFlatKm &&
+      cachedEnergy.equivalentFlatKm > 0
+    ) {
+      // Reuse exact Minetti equivalent flat distance from streams, scaled to live weight & Margaria constant
+      netKcal = constants.margariaNetKcalPerKgKm * weightKg * cachedEnergy.equivalentFlatKm;
       grossKcal = netKcal + bmrDeducted;
-      method = "Course Hybride NET (Margaria + Keytel)/2";
-    } else if (margariaNet != null) {
-      netKcal = margariaNet;
-      grossKcal = netKcal + bmrDeducted;
-      method = "Course Margaria NET";
-    } else if (keytelNet != null) {
-      netKcal = keytelNet;
-      grossKcal = keytelGross!;
-      method = "Course Keytel FC NET";
+      method = cachedEnergy.method;
     } else {
-      grossKcal = 9.0 * weightKg * hours;
-      netKcal = Math.max(0, grossKcal - bmrDeducted);
-      method = "Course MET 9.0 NET";
+      const bio = computeRunBiomechanicalEnergy({
+        distanceM,
+        elevationGainM,
+        durationSec,
+        weightKg,
+        bmrPerHour,
+        margariaNetKcalPerKgKm: constants.margariaNetKcalPerKgKm,
+        streams,
+      });
+
+      if (bio) {
+        netKcal = bio.netKcal;
+        grossKcal = bio.grossKcal;
+        method = bio.method;
+      } else if (workout.avgHr && workout.avgHr > 80) {
+        grossKcal =
+          computeKeytelGrossKcalMin({
+            avgHr: workout.avgHr,
+            weightKg,
+            ageYears,
+            sex,
+          }) * durationMin;
+        netKcal = Math.max(0, grossKcal - bmrDeducted);
+        method = "Course Keytel FC NET (sans distance)";
+      } else {
+        grossKcal = 9.0 * weightKg * hours;
+        netKcal = Math.max(0, grossKcal - bmrDeducted);
+        method = "Course MET 9.0 NET";
+      }
     }
   } else if (workout.sport === "bike") {
-    // Vélo STRICTEMENT par Puissance (zéro repli FC ni MET)
-    const workKj =
-      workout.workKj ??
-      (workout.avgPowerW && workout.avgPowerW > 0
-        ? (workout.avgPowerW * durationSec) / 1000
-        : null);
-    if (workKj && workKj > 0) {
-      grossKcal = workKj / (4.1855 * cyclingEfficiency);
+    const hasMeasuredPower = Boolean(
+      (workout.workKj && workout.workKj > 0) ||
+        (workout.avgPowerW && workout.avgPowerW > 0)
+    );
+
+    if (
+      !hasMeasuredPower &&
+      isCompleted &&
+      !streams &&
+      cachedEnergy?.source === "cycling_physics_streams" &&
+      cachedEnergy.estimatedWorkKj &&
+      cachedEnergy.estimatedWorkKj > 0
+    ) {
+      grossKcal = cachedEnergy.estimatedWorkKj / (4.1855 * cyclingEfficiency);
       netKcal = Math.max(0, grossKcal - bmrDeducted);
-      method = `Vélo Puissance (${Math.round(workKj)} kJ, η=${cyclingEfficiency})`;
-    } else if (!isCompleted && ftpWatts > 0) {
-      // Séance vélo planifiée : estimation puissance par % FTP pour anticiper la DEJ
-      const estWorkKj = (ftpWatts * 0.68 * durationSec) / 1000;
-      grossKcal = estWorkKj / (4.1855 * cyclingEfficiency);
-      netKcal = Math.max(0, grossKcal - bmrDeducted);
-      method = `Vélo Planifié (68% FTP ≈ ${Math.round(ftpWatts * 0.68)} W)`;
+      method = cachedEnergy.method;
     } else {
-      grossKcal = 0;
-      netKcal = 0;
-      missingPower = true;
-      method = "Vélo : puissance (W) requise (0 kcal)";
+      const bike = computeBikeInternalEnergy({
+        durationSec,
+        movingDurationSec: workout.movingDurationSec,
+        distanceM,
+        elevationGainM,
+        workKj: workout.workKj,
+        avgPowerW: workout.avgPowerW,
+        weightKg,
+        bikeMassKg: constants.bikeMassKg,
+        bikeCrr: constants.bikeCrr,
+        bikeCdA: constants.bikeCdA,
+        cyclingEfficiency,
+        bmrPerHour,
+        streams,
+      });
+
+      if (bike) {
+        grossKcal = bike.grossKcal;
+        netKcal = bike.netKcal;
+        method = bike.method;
+      } else if (!isCompleted && ftpWatts > 0) {
+        const estWorkKj = (ftpWatts * 0.68 * durationSec) / 1000;
+        grossKcal = estWorkKj / (4.1855 * cyclingEfficiency);
+        netKcal = Math.max(0, grossKcal - bmrDeducted);
+        method = `Vélo Planifié (68% FTP ≈ ${Math.round(ftpWatts * 0.68)} W)`;
+      } else if (workout.avgHr && workout.avgHr > 80) {
+        grossKcal =
+          computeKeytelGrossKcalMin({
+            avgHr: workout.avgHr,
+            weightKg,
+            ageYears,
+            sex,
+          }) * durationMin;
+        netKcal = Math.max(0, grossKcal - bmrDeducted);
+        method = "Vélo Keytel FC NET (sans puissance/GPS)";
+      } else {
+        grossKcal = 0;
+        netKcal = 0;
+        missingPower = true;
+        method = "Vélo : puissance ou distance requise (0 kcal)";
+      }
     }
   } else if (workout.sport === "strength") {
     const inf = inferStrengthMet(workout);
@@ -258,6 +338,118 @@ export function computeWorkoutNetEnergy(params: {
     netKcal: roundTo(netKcal, 2),
     estimatedSteps,
     missingPower,
+  };
+}
+
+/**
+ * Computes full internal WorkoutEnergyData (stored in analyticsJson.energy & caloriesKcal)
+ * at import time or during historical recomputation.
+ */
+export function computeInternalWorkoutEnergy(params: {
+  sport: WorkoutRow["sport"];
+  date: string;
+  title: string;
+  durationSec: number;
+  movingDurationSec?: number | null;
+  distanceM?: number | null;
+  elevationGainM?: number | null;
+  avgHr?: number | null;
+  avgPowerW?: number | null;
+  workKj?: number | null;
+  rpe?: number | null;
+  strengthSetsJson?: string | null;
+  streams?: WorkoutStreamsData | null;
+  profile: AthleteProfileRow;
+  weightKgOverride?: number | null;
+}): WorkoutEnergyData | null {
+  const { profile, streams } = params;
+  if (params.durationSec <= 0) return null;
+
+  const weightKg = params.weightKgOverride ?? profile.weightKg;
+  const ageYears = completedYears(profile.birthDate, params.date);
+  const bmrPerHour =
+    computeBmrBlack1996({
+      weightKg,
+      heightCm: profile.heightCm,
+      ageYears,
+      sex: profile.sex,
+    }) / 24;
+  const constants = resolveDejConstants(profile.dejConstantsJson);
+
+  if (params.sport === "run") {
+    const bio = computeRunBiomechanicalEnergy({
+      distanceM: params.distanceM,
+      elevationGainM: params.elevationGainM,
+      durationSec: params.durationSec,
+      weightKg,
+      bmrPerHour,
+      margariaNetKcalPerKgKm: constants.margariaNetKcalPerKgKm,
+      streams,
+    });
+    if (bio) return bio;
+  }
+
+  if (params.sport === "bike") {
+    const bike = computeBikeInternalEnergy({
+      durationSec: params.durationSec,
+      movingDurationSec: params.movingDurationSec,
+      distanceM: params.distanceM,
+      elevationGainM: params.elevationGainM,
+      workKj: params.workKj,
+      avgPowerW: params.avgPowerW,
+      weightKg,
+      bikeMassKg: constants.bikeMassKg,
+      bikeCrr: constants.bikeCrr,
+      bikeCdA: constants.bikeCdA,
+      cyclingEfficiency: profile.cyclingEfficiency,
+      bmrPerHour,
+      streams,
+    });
+    if (bike) return bike;
+  }
+
+  // Fallback for other sports or run/bike without distance/power
+  const pseudoWorkout = {
+    id: "calc",
+    date: params.date,
+    sport: params.sport,
+    status: "completed" as const,
+    title: params.title,
+    durationSec: params.durationSec,
+    movingDurationSec: params.movingDurationSec ?? null,
+    distanceM: params.distanceM ?? null,
+    elevationGainM: params.elevationGainM ?? null,
+    avgHr: params.avgHr ?? null,
+    avgPowerW: params.avgPowerW ?? null,
+    workKj: params.workKj ?? null,
+    rpe: params.rpe ?? null,
+    strengthSetsJson: params.strengthSetsJson ?? null,
+    plannedDurationSec: null,
+    plannedDistanceM: null,
+    plannedElevationM: null,
+    analyticsJson: null,
+  } as WorkoutRow;
+
+  const fallback = computeWorkoutNetEnergy({
+    workout: pseudoWorkout,
+    weightKg,
+    ageYears,
+    sex: profile.sex,
+    bmrPerHour,
+    cyclingEfficiency: profile.cyclingEfficiency,
+    ftpWatts: profile.bikeLt2Watts,
+    constants,
+    streams,
+  });
+  if (!fallback || fallback.missingPower) return null;
+
+  return {
+    netKcal: fallback.netKcal,
+    grossKcal: fallback.grossKcal,
+    bmrDeductedKcal: fallback.bmrDeductedKcal,
+    method: fallback.method,
+    source: fallback.method.includes("Keytel") ? "keytel_hr" : "met",
+    referenceWeightKg: weightKg,
   };
 }
 
