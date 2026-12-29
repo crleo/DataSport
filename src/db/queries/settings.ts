@@ -133,7 +133,7 @@ export async function getIntegrationsStatus() {
     geminiModel:
       profile.geminiModelOverride?.trim() ||
       process.env.GEMINI_MODEL?.trim() ||
-      "gemini-2.5-flash",
+      "gemini-3.5-flash-lite",
     openaiBaseUrl,
     openaiModel,
     openaiConfigured: hasOpenaiKey || isLocalOllama,

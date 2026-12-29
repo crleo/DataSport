@@ -4,10 +4,9 @@ import { aiMealEstimateSchema, type AiMealEstimate } from "@/lib/schemas/nutriti
 import { callOpenAiCompat, extractJsonObject } from "@/lib/ai/openai-compat";
 
 export const GEMINI_FALLBACK_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
-  "gemini-2.0-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-3-flash-preview",
+  "gemini-3.8-flash",
 ] as const;
 
 const MEAL_RESPONSE_SCHEMA: Schema = {
@@ -52,7 +51,7 @@ async function resolveGeminiConfig(): Promise<{
   const preferred =
     profile.geminiModelOverride?.trim() ||
     process.env.GEMINI_MODEL?.trim() ||
-    "gemini-2.5-flash";
+    "gemini-3.5-flash-lite";
 
   const models = [
     preferred,

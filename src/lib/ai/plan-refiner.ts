@@ -4,14 +4,17 @@ import { generateAiJson } from "@/lib/ai/llm-client";
 import { buildLiveCoachSystemPrompt } from "@/lib/ai/coach-context";
 import type { RichPlanDraft } from "@/lib/training/plan-types";
 
+const clampStr = (max: number) =>
+  z.string().transform((s) => s.trim().slice(0, max));
+
 const refineResponseSchema = z.object({
-  planObjectiveText: z.string().min(20).max(900),
-  methodologyExplanation: z.string().min(20).max(900),
+  planObjectiveText: clampStr(1200).refine((s) => s.length >= 10),
+  methodologyExplanation: clampStr(1200).refine((s) => s.length >= 10),
   blockObjectives: z
     .array(
       z.object({
         index: z.coerce.number().int().min(0),
-        objectiveText: z.string().min(10).max(500),
+        objectiveText: clampStr(600),
       })
     )
     .default([]),
@@ -19,9 +22,9 @@ const refineResponseSchema = z.object({
     .array(
       z.object({
         id: z.string(),
-        title: z.string().min(2).max(140).optional(),
-        notes: z.string().max(450).optional(),
-        purposeExplanation: z.string().max(450).optional(),
+        title: clampStr(140).optional(),
+        notes: clampStr(550).optional(),
+        purposeExplanation: clampStr(550).optional(),
       })
     )
     .default([]),

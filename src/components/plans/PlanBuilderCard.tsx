@@ -49,6 +49,7 @@ export function PlanBuilderCard({ calibration }: { calibration: AthleteHistoryCa
   const [refining, setRefining] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [refineFeedback, setRefineFeedback] = React.useState<{ ok: boolean; text: string } | null>(null);
   const [draft, setDraft] = React.useState<RichPlanDraft | null>(null);
   const [modelUsed, setModelUsed] = React.useState<string | null>(null);
 
@@ -109,6 +110,7 @@ export function PlanBuilderCard({ calibration }: { calibration: AthleteHistoryCa
     if (!draft) return;
     setRefining(true);
     setError(null);
+    setRefineFeedback(null);
     try {
       const res = await fetch("/api/plans/refine", {
         method: "POST",
@@ -117,13 +119,18 @@ export function PlanBuilderCard({ calibration }: { calibration: AthleteHistoryCa
       });
       const json = await res.json();
       if (!res.ok || !json.ok) {
-        setError(json.message ?? "Affinage IA impossible (vérifie ta clé dans Réglages).");
+        const msg = json.message ?? "Affinage IA impossible (vérifie ta clé dans Réglages).";
+        setError(msg);
+        setRefineFeedback({ ok: false, text: msg });
       } else {
         setDraft(json.draft as RichPlanDraft);
         setModelUsed(json.modelUsed ?? "Hybride Local + IA");
+        setRefineFeedback({ ok: true, text: `Plan affiné (${json.modelUsed ?? "IA"}).` });
       }
     } catch {
-      setError("Erreur réseau lors de l'affinage IA.");
+      const msg = "Erreur réseau lors de l'affinage IA.";
+      setError(msg);
+      setRefineFeedback({ ok: false, text: msg });
     } finally {
       setRefining(false);
     }
@@ -204,6 +211,7 @@ export function PlanBuilderCard({ calibration }: { calibration: AthleteHistoryCa
             saving={saving}
             regenerating={generating}
             refining={refining}
+            refineFeedback={refineFeedback}
             onChangeDraft={setDraft}
             onRefuse={() => setDraft(null)}
             onRegenerate={() => void generatePlan()}

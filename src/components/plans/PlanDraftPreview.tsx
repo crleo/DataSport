@@ -20,6 +20,7 @@ export function PlanDraftPreview({
   saving,
   regenerating,
   refining,
+  refineFeedback,
   onChangeDraft,
   onRefuse,
   onRegenerate,
@@ -31,6 +32,7 @@ export function PlanDraftPreview({
   saving: boolean;
   regenerating: boolean;
   refining: boolean;
+  refineFeedback?: { ok: boolean; text: string } | null;
   onChangeDraft: (next: RichPlanDraft) => void;
   onRefuse: () => void;
   onRegenerate: () => void;
@@ -135,16 +137,23 @@ export function PlanDraftPreview({
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          onClick={onRefineWithAi}
-          disabled={saving || regenerating || refining}
-        >
-          <Sparkles className="h-3.5 w-3.5 text-[#e2cc8c]" />
-          {refining ? "Affinage IA en cours..." : "Affiner / enrichir avec l'IA"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onRefineWithAi}
+            disabled={saving || regenerating || refining}
+          >
+            <Sparkles className="h-3.5 w-3.5 text-[#e2cc8c]" />
+            {refining ? "Affinage IA en cours..." : "Affiner / enrichir avec l'IA"}
+          </Button>
+          {refineFeedback && (
+            <span className={refineFeedback.ok ? "text-emerald-500 font-medium" : "text-destructive"}>
+              {refineFeedback.text}
+            </span>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" size="sm" variant="ghost" onClick={onRefuse} disabled={saving}>

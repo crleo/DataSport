@@ -101,10 +101,9 @@ export function AiProviderSettingsCard({ status }: { status: AiSettingsStatus })
               <div className="space-y-1">
                 <Label>Modèle Gemini (fallback auto sur Flash stables)</Label>
                 <NativeSelect value={geminiModel} onChange={(e) => setGeminiModel(e.target.value)}>
-                  <option value="gemini-2.5-flash">gemini-2.5-flash (recommandé)</option>
-                  <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (rapide / haut quota)</option>
-                  <option value="gemini-2.0-flash">gemini-2.0-flash</option>
-                  <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite</option>
+                  <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (recommandé, haut quota)</option>
+                  <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                  <option value="gemini-3.8-flash">gemini-3.8-flash</option>
                 </NativeSelect>
               </div>
               <div className="space-y-1">
