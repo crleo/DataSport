@@ -17,21 +17,23 @@ export function DialogContent({
   return (
     <DialogPrimitive.Portal>
       <DialogPrimitive.Overlay className="ds-overlay fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px]" />
-      <DialogPrimitive.Content
-        className={cn(
-          "ds-dialog fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] max-w-lg max-h-[88dvh] overflow-y-auto overscroll-contain -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-5 shadow-2xl focus:outline-none",
-          className
-        )}
-        {...props}
-      >
-        {children}
-        <DialogPrimitive.Close
-          className="tactile absolute right-3.5 top-3.5 rounded-full p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
-          aria-label="Fermer"
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pointer-events-none">
+        <DialogPrimitive.Content
+          className={cn(
+            "ds-dialog pointer-events-auto relative w-full max-w-lg max-h-full overflow-y-auto overflow-x-hidden overscroll-contain rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-2xl focus:outline-none",
+            className
+          )}
+          {...props}
         >
-          <X className="h-4 w-4" />
-        </DialogPrimitive.Close>
-      </DialogPrimitive.Content>
+          {children}
+          <DialogPrimitive.Close
+            className="tactile absolute right-3.5 top-3.5 rounded-full p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+            aria-label="Fermer"
+          >
+            <X className="h-4 w-4" />
+          </DialogPrimitive.Close>
+        </DialogPrimitive.Content>
+      </div>
     </DialogPrimitive.Portal>
   );
 }
