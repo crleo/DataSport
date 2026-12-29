@@ -1,35 +1,44 @@
 "use client";
 
 import * as React from "react";
-import { Check, RefreshCw, Trash2, X } from "lucide-react";
-import type { GeneratedPlanDraft } from "@/lib/ai/plan-generator";
-import { SPORT_LABELS } from "@/lib/schemas/settings";
+import { Check, RefreshCw, Sparkles, X } from "lucide-react";
+import {
+  TRAINING_METHOD_LABELS,
+  VOLUME_FOCUS_LABELS,
+  type RichPlanDraft,
+  type RichPlanSession,
+} from "@/lib/training/plan-types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { WorkoutStructureBars } from "@/components/calendar/WorkoutStructureBars";
+import { PlanChartsPanel } from "./PlanChartsPanel";
+import { PlanDraftWeekCard } from "./PlanDraftWeekCard";
+import { PlanExportButtons } from "./PlanExportButtons";
 
 export function PlanDraftPreview({
   draft,
   modelUsed,
   saving,
   regenerating,
+  refining,
   onChangeDraft,
   onRefuse,
   onRegenerate,
+  onRefineWithAi,
   onSaveDraft,
 }: {
-  draft: GeneratedPlanDraft;
+  draft: RichPlanDraft;
   modelUsed: string | null;
   saving: boolean;
   regenerating: boolean;
-  onChangeDraft: (next: GeneratedPlanDraft) => void;
+  refining: boolean;
+  onChangeDraft: (next: RichPlanDraft) => void;
   onRefuse: () => void;
   onRegenerate: () => void;
+  onRefineWithAi: () => void;
   onSaveDraft: () => void;
 }) {
   const groupedByWeek = React.useMemo(() => {
-    const map = new Map<string, GeneratedPlanDraft["sessions"]>();
+    const map = new Map<string, RichPlanSession[]>();
     for (const s of draft.sessions) {
       const list = map.get(s.weekStart) ?? [];
       list.push(s);
@@ -38,10 +47,7 @@ export function PlanDraftPreview({
     return Array.from(map.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [draft.sessions]);
 
-  function updateSession(
-    id: string,
-    patch: Partial<GeneratedPlanDraft["sessions"][number]>
-  ) {
+  function updateSession(id: string, patch: Partial<RichPlanSession>) {
     onChangeDraft({
       ...draft,
       sessions: draft.sessions.map((s) => (s.id === id ? { ...s, ...patch } : s)),
@@ -56,139 +62,115 @@ export function PlanDraftPreview({
   }
 
   return (
-    <div className="space-y-3 rounded-lg border border-primary/30 bg-secondary/20 p-3 text-xs">
+    <div className="space-y-4 rounded-xl border border-primary/35 bg-secondary/15 p-3.5 text-xs">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="font-semibold text-sm text-foreground">
-              Proposition : {draft.planName}
+            <span className="font-bold text-sm text-foreground">
+              Aperçu : {draft.planName}
             </span>
-            <Badge variant="outline">
-              {draft.isFlexible ? "Lots flexibles / sem." : "Jours datés"}
-            </Badge>
+            <Badge variant="outline">{TRAINING_METHOD_LABELS[draft.metadata.method]}</Badge>
+            <Badge variant="outline">{VOLUME_FOCUS_LABELS[draft.metadata.volumeFocus]}</Badge>
             {modelUsed && (
-              <span className="text-[10px] text-muted-foreground font-mono">
-                {modelUsed}
-              </span>
+              <span className="text-[10px] text-muted-foreground font-mono">{modelUsed}</span>
             )}
           </div>
-          {draft.summary && (
-            <p className="text-muted-foreground leading-relaxed">{draft.summary}</p>
-          )}
+          <p className="text-muted-foreground leading-relaxed">
+            {draft.metadata.planObjectiveText}
+          </p>
+        </div>
+        <PlanExportButtons draft={draft} />
+      </div>
+
+      <div className="grid gap-2 md:grid-cols-2 rounded-lg border border-border bg-card/70 p-2.5 text-[11px]">
+        <div>
+          <p className="font-semibold text-foreground mb-0.5">Méthodologie &amp; Calibrage</p>
+          <p className="text-muted-foreground leading-relaxed">
+            {draft.metadata.methodologyExplanation} {draft.metadata.calibrationSummary}
+          </p>
+        </div>
+        <div>
+          <p className="font-semibold text-foreground mb-0.5">Zones de référence utilisées</p>
+          <p className="text-muted-foreground font-mono text-[10.5px] leading-relaxed">
+            {draft.metadata.zoneReferenceText}
+          </p>
         </div>
       </div>
 
+      <PlanChartsPanel metrics={draft.metadata.weeklyMetrics} compact />
+
       {draft.blocks.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {draft.blocks.map((b, i) => (
-            <span
-              key={`${b.name}-${i}`}
-              className="rounded-md border border-border bg-card px-2 py-1 text-[11px]"
-            >
-              <strong className="text-foreground">{b.name}</strong>{" "}
-              <span className="text-muted-foreground">
-                ({b.startDate} → {b.endDate} · ~{b.targetWeeklyTss} TSS/s)
-              </span>
-            </span>
+            <div key={`${b.name}-${i}`} className="rounded-lg border border-border bg-card p-2 space-y-0.5">
+              <div className="flex items-center justify-between gap-1">
+                <strong className="text-foreground text-[11px]">{b.name}</strong>
+                <span className="text-[10px] text-muted-foreground font-mono">
+                  ~{b.targetWeeklyTss} TSS/s
+                </span>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                {b.startDate} → {b.endDate}
+              </p>
+              <p className="text-[10.5px] text-muted-foreground/90 leading-snug">
+                {b.objectiveText}
+              </p>
+            </div>
           ))}
         </div>
       )}
 
-      <div className="max-h-[420px] overflow-y-auto space-y-2.5 pr-1">
+      <div className="max-h-[460px] overflow-y-auto space-y-2.5 pr-1">
         {groupedByWeek.map(([weekStart, sessions], idx) => (
-          <div
+          <PlanDraftWeekCard
             key={weekStart}
-            className="rounded-lg border border-border bg-card p-2.5 space-y-1.5"
-          >
-            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-              <span className="font-semibold text-foreground">
-                Semaine {idx + 1} · {weekStart}
-              </span>
-              <span className="font-mono">
-                {sessions.length} séance(s) ·{" "}
-                {Math.round(
-                  sessions.reduce((acc, s) => acc + s.plannedDurationMin, 0) / 60 * 10
-                ) / 10}
-                h · {sessions.reduce((acc, s) => acc + s.plannedTss, 0)} TSS
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              {sessions.map((s) => (
-                <div
-                  key={s.id}
-                  className="flex flex-wrap sm:flex-nowrap items-center gap-2 rounded-md border border-border/70 bg-secondary/20 px-2 py-1.5"
-                >
-                  <Badge variant="outline" className="shrink-0 text-[10px]">
-                    {SPORT_LABELS[s.sport]}
-                  </Badge>
-                  <Input
-                    value={s.title}
-                    onChange={(e) => updateSession(s.id, { title: e.target.value })}
-                    className="h-7 flex-1 min-w-[140px] text-xs"
-                  />
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <Input
-                      type="number"
-                      min={10}
-                      max={360}
-                      value={s.plannedDurationMin}
-                      onChange={(e) =>
-                        updateSession(s.id, {
-                          plannedDurationMin: Math.max(10, Number(e.target.value) || 30),
-                        })
-                      }
-                      className="h-7 w-16 text-xs text-right font-mono"
-                    />
-                    <span className="text-[11px] text-muted-foreground">min</span>
-                    {s.structure && s.structure.length > 0 && (
-                      <div className="hidden sm:block w-16">
-                        <WorkoutStructureBars
-                          structureJson={JSON.stringify(s.structure)}
-                          compact
-                        />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => removeSession(s.id)}
-                      className="text-muted-foreground hover:text-destructive cursor-pointer p-1"
-                      aria-label="Retirer cette séance"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+            weekIndex={idx}
+            weekStart={weekStart}
+            sessions={sessions}
+            metric={draft.metadata.weeklyMetrics[idx]}
+            onUpdateSession={updateSession}
+            onRemoveSession={removeSession}
+          />
         ))}
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-border">
-        <Button type="button" size="sm" variant="ghost" onClick={onRefuse} disabled={saving}>
-          <X className="h-3.5 w-3.5" />
-          Refuser
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
         <Button
           type="button"
           size="sm"
           variant="outline"
-          onClick={onRegenerate}
-          disabled={saving || regenerating}
+          onClick={onRefineWithAi}
+          disabled={saving || regenerating || refining}
         >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Regénérer
+          <Sparkles className="h-3.5 w-3.5 text-[#e2cc8c]" />
+          {refining ? "Affinage IA en cours..." : "Affiner / enrichir avec l'IA"}
         </Button>
-        <Button
-          type="button"
-          size="sm"
-          onClick={onSaveDraft}
-          disabled={saving || draft.sessions.length === 0}
-        >
-          <Check className="h-3.5 w-3.5" />
-          {saving ? "Enregistrement..." : "Accepter et enregistrer"}
-        </Button>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" size="sm" variant="ghost" onClick={onRefuse} disabled={saving}>
+            <X className="h-3.5 w-3.5" />
+            Refuser
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onRegenerate}
+            disabled={saving || regenerating || refining}
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Regénérer
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={onSaveDraft}
+            disabled={saving || draft.sessions.length === 0}
+          >
+            <Check className="h-3.5 w-3.5" />
+            {saving ? "Enregistrement..." : "Accepter et enregistrer"}
+          </Button>
+        </div>
       </div>
     </div>
   );

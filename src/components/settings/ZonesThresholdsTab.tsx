@@ -1,52 +1,116 @@
 "use client";
 
 import * as React from "react";
+import { Save } from "lucide-react";
 import { saveThresholdsAction } from "@/actions/settings";
 import type { AthleteProfileRow } from "@/db/schema";
+import type { ActivityPerfSummary } from "@/lib/physiology/performance-estimator";
 import { todayIso } from "@/lib/date";
-import { formatPace, formatSwimPace } from "@/lib/utils";
+import { formatPaceInput, parsePaceInput } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input, Label } from "@/components/ui/input";
-import { RaceThresholdsEstimator } from "./RaceThresholdsEstimator";
+import {
+  ActivityAutoEstimatorCard,
+  type AutoApplyPayload,
+} from "./ActivityAutoEstimatorCard";
+import { QuickRecordEstimatorCard } from "./QuickRecordEstimatorCard";
+import { SportZonesVisualCard, type ZonesFormState } from "./SportZonesVisualCard";
 
-export function ZonesThresholdsTab({ profile }: { profile: AthleteProfileRow }) {
-  const [effectiveDate, setEffectiveDate] = React.useState(todayIso());
-  const [runLt1Hr, setRunLt1Hr] = React.useState(String(profile.runLt1Hr));
-  const [runLt2Hr, setRunLt2Hr] = React.useState(String(profile.runLt2Hr));
-  const [runLt1PaceSec, setRunLt1PaceSec] = React.useState(String(profile.runLt1PaceSec));
-  const [runLt2PaceSec, setRunLt2PaceSec] = React.useState(String(profile.runLt2PaceSec));
-  const [vdot, setVdot] = React.useState(String(profile.vdot));
-  const [bikeLt1Hr, setBikeLt1Hr] = React.useState(String(profile.bikeLt1Hr));
-  const [bikeLt2Hr, setBikeLt2Hr] = React.useState(String(profile.bikeLt2Hr));
-  const [bikeLt1Watts, setBikeLt1Watts] = React.useState(String(profile.bikeLt1Watts));
-  const [bikeLt2Watts, setBikeLt2Watts] = React.useState(String(profile.bikeLt2Watts));
-  const [swimCssSec100m, setSwimCssSec100m] = React.useState(String(profile.swimCssSec100m));
-  const [restingHr, setRestingHr] = React.useState(String(profile.restingHr));
-  const [maxHr, setMaxHr] = React.useState(String(profile.maxHr));
-  const [note, setNote] = React.useState("");
+export function ZonesThresholdsTab({
+  profile,
+  activities = [],
+  latestRestingHr = null,
+}: {
+  profile: AthleteProfileRow;
+  activities?: ActivityPerfSummary[];
+  latestRestingHr?: number | null;
+}) {
+  const [state, setState] = React.useState<ZonesFormState>({
+    effectiveDate: todayIso(),
+    restingHr: String(profile.restingHr),
+    maxHr: String(profile.maxHr),
+    runLt1Hr: String(profile.runLt1Hr),
+    runLt2Hr: String(profile.runLt2Hr),
+    runLt1PaceText: formatPaceInput(profile.runLt1PaceSec),
+    runLt2PaceText: formatPaceInput(profile.runLt2PaceSec),
+    vdot: String(profile.vdot),
+    bikeLt1Hr: String(profile.bikeLt1Hr),
+    bikeLt2Hr: String(profile.bikeLt2Hr),
+    bikeLt1Watts: String(profile.bikeLt1Watts),
+    bikeLt2Watts: String(profile.bikeLt2Watts),
+    swimCssText: formatPaceInput(profile.swimCssSec100m),
+    note: "",
+  });
   const [status, setStatus] = React.useState<{ ok: boolean; message: string } | null>(null);
   const [saving, setSaving] = React.useState(false);
 
+  const updateState = React.useCallback((patch: Partial<ZonesFormState>) => {
+    setState((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const applyEstimate = React.useCallback((patch: AutoApplyPayload) => {
+    setState((prev) => ({
+      ...prev,
+      ...(patch.vdot !== undefined ? { vdot: String(patch.vdot) } : {}),
+      ...(patch.runLt1PaceSec !== undefined
+        ? { runLt1PaceText: formatPaceInput(patch.runLt1PaceSec) }
+        : {}),
+      ...(patch.runLt2PaceSec !== undefined
+        ? { runLt2PaceText: formatPaceInput(patch.runLt2PaceSec) }
+        : {}),
+      ...(patch.bikeLt1Watts !== undefined
+        ? { bikeLt1Watts: String(patch.bikeLt1Watts) }
+        : {}),
+      ...(patch.bikeLt2Watts !== undefined
+        ? { bikeLt2Watts: String(patch.bikeLt2Watts) }
+        : {}),
+      ...(patch.swimCssSec100m !== undefined
+        ? { swimCssText: formatPaceInput(patch.swimCssSec100m) }
+        : {}),
+      ...(patch.restingHr !== undefined ? { restingHr: String(patch.restingHr) } : {}),
+      ...(patch.maxHr !== undefined ? { maxHr: String(patch.maxHr) } : {}),
+      ...(patch.runLt1Hr !== undefined ? { runLt1Hr: String(patch.runLt1Hr) } : {}),
+      ...(patch.runLt2Hr !== undefined ? { runLt2Hr: String(patch.runLt2Hr) } : {}),
+      ...(patch.bikeLt1Hr !== undefined ? { bikeLt1Hr: String(patch.bikeLt1Hr) } : {}),
+      ...(patch.bikeLt2Hr !== undefined ? { bikeLt2Hr: String(patch.bikeLt2Hr) } : {}),
+      ...(patch.noteHint && !prev.note.trim() ? { note: patch.noteHint } : {}),
+    }));
+    setStatus({
+      ok: true,
+      message: "Seuils pré-remplis. Vérifie les zones ci-dessous puis clique sur Enregistrer.",
+    });
+  }, []);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    const runLt1PaceSec = parsePaceInput(state.runLt1PaceText);
+    const runLt2PaceSec = parsePaceInput(state.runLt2PaceText);
+    const swimCssSec100m = parsePaceInput(state.swimCssText);
+
+    if (!runLt1PaceSec || !runLt2PaceSec || !swimCssSec100m) {
+      setStatus({
+        ok: false,
+        message: "Format d'allure invalide. Utilise mm:ss (ex. 5:00 ou 1:45).",
+      });
+      return;
+    }
+
     setSaving(true);
     setStatus(null);
     const res = await saveThresholdsAction({
-      effectiveDate,
-      runLt1Hr,
-      runLt2Hr,
+      effectiveDate: state.effectiveDate,
+      runLt1Hr: state.runLt1Hr,
+      runLt2Hr: state.runLt2Hr,
       runLt1PaceSec,
       runLt2PaceSec,
-      vdot,
-      bikeLt1Hr,
-      bikeLt2Hr,
-      bikeLt1Watts,
-      bikeLt2Watts,
+      vdot: state.vdot,
+      bikeLt1Hr: state.bikeLt1Hr,
+      bikeLt2Hr: state.bikeLt2Hr,
+      bikeLt1Watts: state.bikeLt1Watts,
+      bikeLt2Watts: state.bikeLt2Watts,
       swimCssSec100m,
-      restingHr,
-      maxHr,
-      note: note || null,
+      restingHr: state.restingHr,
+      maxHr: state.maxHr,
+      note: state.note || null,
     });
     setStatus(res);
     setSaving(false);
@@ -54,112 +118,42 @@ export function ZonesThresholdsTab({ profile }: { profile: AthleteProfileRow }) 
 
   return (
     <form onSubmit={onSubmit} className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Seuils 3 Zones</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1">
-              <Label>Date d&apos;effet (historique)</Label>
-              <Input type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} required />
-            </div>
-            <div className="space-y-1">
-              <Label>FC Repos (bpm)</Label>
-              <Input type="number" value={restingHr} onChange={(e) => setRestingHr(e.target.value)} required />
-            </div>
-            <div className="space-y-1">
-              <Label>FC Max (bpm)</Label>
-              <Input type="number" value={maxHr} onChange={(e) => setMaxHr(e.target.value)} required />
-            </div>
-          </div>
+      <ActivityAutoEstimatorCard
+        activities={activities}
+        latestRestingHr={latestRestingHr}
+        weightKg={profile.weightKg}
+        restingHr={Number(state.restingHr) || profile.restingHr}
+        maxHr={Number(state.maxHr) || profile.maxHr}
+        onApply={applyEstimate}
+      />
 
-          <RaceThresholdsEstimator
-            restingHr={Number(restingHr) || profile.restingHr}
-            maxHr={Number(maxHr) || profile.maxHr}
-            onApplyRun={(est) => {
-              setVdot(String(est.vdot));
-              setRunLt1PaceSec(String(est.runLt1PaceSec));
-              setRunLt2PaceSec(String(est.runLt2PaceSec));
-              if (!note.trim()) setNote(est.noteHint);
-            }}
-            onApplyHr={(hr) => {
-              setRunLt1Hr(String(hr.runLt1Hr));
-              setRunLt2Hr(String(hr.runLt2Hr));
-              setBikeLt1Hr(String(hr.bikeLt1Hr));
-              setBikeLt2Hr(String(hr.bikeLt2Hr));
-            }}
-          />
+      <QuickRecordEstimatorCard
+        weightKg={profile.weightKg}
+        onApply={applyEstimate}
+      />
 
-          <div className="grid gap-3 sm:grid-cols-5">
-            <div className="space-y-1">
-              <Label>Course FC LT1</Label>
-              <Input type="number" value={runLt1Hr} onChange={(e) => setRunLt1Hr(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Course FC LT2</Label>
-              <Input type="number" value={runLt2Hr} onChange={(e) => setRunLt2Hr(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Allure LT1 (s/km)</Label>
-              <Input type="number" value={runLt1PaceSec} onChange={(e) => setRunLt1PaceSec(e.target.value)} />
-              <p className="text-[11px] text-muted-foreground">{formatPace(Number(runLt1PaceSec))}</p>
-            </div>
-            <div className="space-y-1">
-              <Label>Allure LT2 (s/km)</Label>
-              <Input type="number" value={runLt2PaceSec} onChange={(e) => setRunLt2PaceSec(e.target.value)} />
-              <p className="text-[11px] text-muted-foreground">{formatPace(Number(runLt2PaceSec))}</p>
-            </div>
-            <div className="space-y-1">
-              <Label>VDOT</Label>
-              <Input type="number" step="0.1" value={vdot} onChange={(e) => setVdot(e.target.value)} />
-            </div>
-          </div>
+      <SportZonesVisualCard
+        state={state}
+        weightKg={profile.weightKg}
+        onChange={updateState}
+      />
 
-          <div className="grid gap-3 sm:grid-cols-5">
-            <div className="space-y-1">
-              <Label>Vélo FC LT1</Label>
-              <Input type="number" value={bikeLt1Hr} onChange={(e) => setBikeLt1Hr(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Vélo FC LT2</Label>
-              <Input type="number" value={bikeLt2Hr} onChange={(e) => setBikeLt2Hr(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Vélo LT1 (W)</Label>
-              <Input type="number" value={bikeLt1Watts} onChange={(e) => setBikeLt1Watts(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Vélo LT2 / FTP (W)</Label>
-              <Input type="number" value={bikeLt2Watts} onChange={(e) => setBikeLt2Watts(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>CSS Natation (s/100m)</Label>
-              <Input type="number" value={swimCssSec100m} onChange={(e) => setSwimCssSec100m(e.target.value)} />
-              <p className="text-[11px] text-muted-foreground">{formatSwimPace(Number(swimCssSec100m))}</p>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <Label>Note de test / contexte</Label>
-            <Input
-              placeholder="ex. Test terrain 20 min FTP + 10 km route"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
         {status ? (
-          <p className={`text-xs font-medium ${status.ok ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
+          <p
+            className={`text-xs font-medium ${
+              status.ok ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"
+            }`}
+          >
             {status.message}
           </p>
         ) : (
-          <span />
+          <span className="text-xs text-muted-foreground">
+            Les seuils enregistrés calibrent tes zones Analytics, ton PMC et tous tes plans générés.
+          </span>
         )}
         <Button type="submit" disabled={saving}>
+          <Save className="h-3.5 w-3.5" />
           {saving ? "Enregistrement..." : "Enregistrer et historiser"}
         </Button>
       </div>

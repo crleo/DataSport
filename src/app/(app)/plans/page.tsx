@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { getPlansPageData } from "@/db/queries/plans";
-import { getAllCatalogRaces } from "@/lib/race/race-catalog";
 import { PrepaNavSwitch } from "@/components/plans/PrepaNavSwitch";
 import { PlansStudioClient } from "@/components/plans/PlansStudioClient";
 import { PlanDetailPanel } from "@/components/plans/PlanDetailPanel";
 import { PlanPmcPreviewChart } from "@/components/plans/PlanPmcPreviewChart";
+import { PlanChartsPanel } from "@/components/plans/PlanChartsPanel";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
@@ -16,10 +16,7 @@ export default async function PlansPage({
   searchParams: Promise<{ id?: string }>;
 }) {
   const params = await searchParams;
-  const [data, initialRaces] = await Promise.all([
-    getPlansPageData(params.id),
-    Promise.resolve(getAllCatalogRaces()),
-  ]);
+  const data = await getPlansPageData(params.id);
 
   return (
     <div className="space-y-4">
@@ -28,7 +25,7 @@ export default async function PlansPage({
         <PrepaNavSwitch active="plans" />
       </div>
 
-      <PlansStudioClient initialRaces={initialRaces} />
+      <PlansStudioClient calibration={data.calibration} />
 
       {data.plans.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
@@ -52,11 +49,13 @@ export default async function PlansPage({
 
       {data.activePlan && (
         <>
+          <PlanChartsPanel metrics={data.activePlanMetrics} />
           <PlanPmcPreviewChart series={data.pmcProjection} today={data.today} />
           <PlanDetailPanel
             plan={data.activePlan}
             blocks={data.blocks}
             planWorkouts={data.planWorkouts}
+            metadata={data.activePlanMetadata}
             today={data.today}
           />
         </>

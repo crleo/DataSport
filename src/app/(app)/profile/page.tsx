@@ -51,7 +51,11 @@ export default async function ProfilePage({
         </TabsList>
 
         <TabsContent value="zones" className="space-y-4">
-          <ZonesThresholdsTab profile={data.profile} />
+          <ZonesThresholdsTab
+            profile={data.profile}
+            activities={data.activities}
+            latestRestingHr={data.latestRestingHr}
+          />
           <ThresholdHistoryList history={data.history} />
         </TabsContent>
 

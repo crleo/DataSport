@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import type { WeeklyTargetRow, WorkoutRow } from "@/db/schema";
-import { getAllCatalogRaces, searchLocalRaceCatalog } from "@/lib/race/race-catalog";
 import { computeWeeklyMatchSuggestions } from "@/lib/calendar/weekly-matching";
 import {
   adaptWeekLocally,
@@ -72,28 +71,6 @@ function makeWorkout(overrides: Partial<WorkoutRow> = {}): WorkoutRow {
     ...overrides,
   };
 }
-
-describe("race catalog search", () => {
-  it("contains 120+ races and rolls dates forward >= refToday", () => {
-    const refToday = "2026-06-15";
-    const all = getAllCatalogRaces(refToday);
-    expect(all.length).toBeGreaterThanOrEqual(120);
-    for (const r of all) {
-      expect(r.date >= refToday).toBe(true);
-    }
-  });
-
-  it("matches accents insensitively and filters by category", () => {
-    const res = searchLocalRaceCatalog({
-      query: "saintelyon",
-      category: "trail",
-      refToday: "2026-06-15",
-    });
-    expect(res.length).toBeGreaterThan(0);
-    expect(res[0].name.toLowerCase()).toContain("saint");
-    expect(res.every((r) => r.category === "trail")).toBe(true);
-  });
-});
 
 describe("weekly flexible target matching", () => {
   it("suggests 1-to-1 best match by sport and duration proximity", () => {

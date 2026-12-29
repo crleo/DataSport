@@ -4,9 +4,10 @@ import * as React from "react";
 import { Plus, Trash2 } from "lucide-react";
 import type { PlanBlockRow, PlanWorkoutRow } from "@/db/schema";
 import { SPORT_LABELS, SPORT_VALUES, type SportType } from "@/lib/schemas/settings";
+import { PURPOSE_META, type SessionPurpose } from "@/lib/training/plan-types";
 import { addPlanWorkoutAction, deletePlanWorkoutAction } from "@/actions/plans";
 import { addDays } from "@/lib/date";
-import { formatDuration } from "@/lib/utils";
+import { cn, formatDuration } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -136,40 +137,62 @@ export function PlanWorkoutsCard({
         </form>
 
         <ul className="divide-y divide-border">
-          {planWorkouts.map((pw) => (
-            <li key={pw.id} className="flex items-center justify-between py-2 gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  {pw.date}
-                </span>
-                <Badge variant="outline" className="text-[10px]">
-                  {pw.isFlexible ? "Flexible" : "Datée"}
-                </Badge>
-                <span className="font-medium truncate">{pw.title}</span>
-                <span className="text-muted-foreground">
-                  {formatDuration(pw.plannedDurationSec)} ·{" "}
-                  {Math.round(pw.plannedTss ?? 0)} TSS
-                </span>
-                {pw.structureJson && (
-                  <div className="w-16">
-                    <WorkoutStructureBars structureJson={pw.structureJson} compact />
+          {planWorkouts.map((pw) => {
+            const pMeta = pw.purposeCategory
+              ? PURPOSE_META[pw.purposeCategory as SessionPurpose]
+              : null;
+            return (
+              <li key={pw.id} className="flex items-start justify-between py-2 gap-2">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {pw.date}
+                    </span>
+                    <Badge variant="outline" className="text-[10px]">
+                      {SPORT_LABELS[pw.sport]}
+                    </Badge>
+                    {pMeta && (
+                      <span
+                        className={cn(
+                          "rounded-md border px-1.5 py-0.5 text-[10px] font-medium",
+                          pMeta.badgeClass
+                        )}
+                      >
+                        {pMeta.shortLabel}
+                      </span>
+                    )}
+                    <span className="font-medium truncate">{pw.title}</span>
+                    <span className="text-muted-foreground">
+                      {formatDuration(pw.plannedDurationSec)} ·{" "}
+                      {Math.round(pw.plannedTss ?? 0)} TSS
+                    </span>
+                    {pw.structureJson && (
+                      <div className="w-16">
+                        <WorkoutStructureBars structureJson={pw.structureJson} compact />
+                      </div>
+                    )}
+                    {pw.pushedWorkoutId && (
+                      <Badge variant="success">
+                        {pw.isFlexible ? "Lot semaine" : "Calendrier"}
+                      </Badge>
+                    )}
                   </div>
-                )}
-                {pw.pushedWorkoutId && (
-                  <Badge variant="success">
-                    {pw.isFlexible ? "Lot semaine" : "Calendrier"}
-                  </Badge>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => void deletePlanWorkoutAction(pw.id)}
-                className="text-muted-foreground hover:text-destructive cursor-pointer shrink-0"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </li>
-          ))}
+                  {(pw.purposeExplanation || pw.notes) && (
+                    <p className="text-[11px] text-muted-foreground leading-snug">
+                      {pw.purposeExplanation ?? pw.notes}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void deletePlanWorkoutAction(pw.id)}
+                  className="text-muted-foreground hover:text-destructive cursor-pointer shrink-0 mt-0.5"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            );
+          })}
         </ul>
       </CardContent>
     </Card>

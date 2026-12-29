@@ -1,351 +1,480 @@
-import { addDays, diffDays, getWeekDates, todayIso } from "@/lib/date";
-import type { AdaptedWeekProposal, GeneratedPlanDraft } from "@/lib/ai/plan-generator";
+import { addDays, todayIso } from "@/lib/date";
+import type { AdaptedWeekProposal } from "@/lib/ai/plan-generator";
 import type { SportType } from "@/lib/schemas/settings";
 import type { WorkoutStep } from "@/lib/schemas/workout";
-import { formatPace } from "@/lib/utils";
+import {
+  TRAINING_METHOD_LABELS,
+  TRIATHLON_SPECS,
+  VOLUME_FOCUS_LABELS,
+  type AthleteHistoryCalibration,
+  type CrossTrainSport,
+  type LocalPhysiologySnapshot,
+  type PlanBuilderInput,
+  type PlanDisciplineMode,
+  type RichPlanDraft,
+  type RichPlanSession,
+  type TrainingMethod,
+  type TriathlonFormat,
+  type VolumeFocus,
+} from "./plan-types";
+import {
+  assignWeekPhases,
+  buildBlocksFromPhases,
+  buildMethodSummaryText,
+  computeWeeklyMetrics,
+  computeWeeklyScaleCurve,
+  getTriathlonVolumeWeights,
+  resolvePlanTimeline,
+} from "./periodization";
+import {
+  buildEasyOrCrossSession,
+  buildFullAthleteZoneText,
+  buildLongSession,
+  buildQualitySession,
+  buildStrengthSession,
+  buildZoneReference,
+  estimateSessionTss,
+  makeSteps,
+  type BuiltSessionTemplate,
+} from "./workout-library";
 
-export interface LocalPhysiologySnapshot {
-  runLt1PaceSec: number;
-  runLt2PaceSec: number;
-  bikeLt1Watts: number;
-  bikeLt2Watts: number;
-  swimCssSec100m: number;
+export type {
+  AthleteHistoryCalibration,
+  LocalPhysiologySnapshot,
+  PlanBuilderInput,
+  RichPlanDraft,
+};
+export type PlanGenerationInput = PlanBuilderInput;
+
+function resolveDisciplineMode(input: PlanBuilderInput): PlanDisciplineMode {
+  if (input.disciplineMode) return input.disciplineMode;
+  if (input.triathlonFormat || input.sport === "other") return "triathlon";
+  if (input.sport === "bike") return "bike";
+  return "run_trail";
 }
 
-export interface PlanGenerationInput {
-  raceName: string;
-  sport: SportType;
-  goalDate: string;
-  distanceKm?: number | null;
-  elevationGainM?: number | null;
-  location?: string | null;
-  sessionsPerWeek: number;
-  maxHoursPerWeek: number;
-  includeStrength: boolean;
-  includeCrossTraining: boolean;
-  isFlexible: boolean;
-  constraints?: string;
-}
-
-type Phase = "base" | "build" | "specific" | "taper" | "recovery";
-
-function makeSteps(
-  parts: Array<{
-    type: "warmup" | "active" | "recovery" | "cooldown";
-    min: number;
-    zone: "Z1" | "Z2" | "Z3";
-    label?: string;
-  }>
-): WorkoutStep[] {
-  return parts
-    .filter((p) => p.min > 0)
-    .map((p) => ({
-      type: p.type,
-      durationSec: Math.round(p.min * 60),
-      targetZone: p.zone,
-      label: p.label,
-    }));
-}
-
-function estimateTss(durationMin: number, intensity: "easy" | "tempo" | "hard" | "strength"): number {
-  const factor =
-    intensity === "hard"
-      ? 1.18
-      : intensity === "tempo"
-        ? 0.98
-        : intensity === "strength"
-          ? 0.6
-          : 0.72;
-  return Math.max(15, Math.round(durationMin * factor));
-}
-
-function buildZoneHint(sport: SportType, phys: LocalPhysiologySnapshot): string {
-  if (sport === "bike") {
-    return `Z1 < ${phys.bikeLt1Watts}W · Z2 ${phys.bikeLt1Watts}-${phys.bikeLt2Watts}W · Z3 > ${phys.bikeLt2Watts}W`;
-  }
-  if (sport === "swim") {
-    return `CSS ${Math.floor(phys.swimCssSec100m / 60)}:${String(phys.swimCssSec100m % 60).padStart(2, "0")}/100m`;
-  }
-  return `Z1 > ${formatPace(phys.runLt1PaceSec)} · Z2 ${formatPace(phys.runLt2PaceSec)}-${formatPace(phys.runLt1PaceSec)} · Z3 < ${formatPace(phys.runLt2PaceSec)}`;
+function distributeDurations(totalMin: number, weights: number[], minEach = 30, maxEach = 240): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0) || 1;
+  return weights.map((w) =>
+    Math.min(maxEach, Math.max(minEach, Math.round((totalMin * w) / sum)))
+  );
 }
 
 /**
- * 100% deterministic, zero-API physiological training plan generator (80/20 polarized, 3 zones).
+ * Advanced deterministic physiological plan engine:
+ * - Polarized / Pyramidal / Adaptive Double Threshold
+ * - Run/Trail, Bike, Triathlon (S / M / L / XL)
+ * - Volume Focus (Balanced / Run / Bike / Swim)
+ * - CTL / 4-week history calibration + full pedagogical explanations
  */
 export function generateLocalTrainingPlan(
-  input: PlanGenerationInput,
+  input: PlanBuilderInput,
   phys: LocalPhysiologySnapshot,
-  refToday = todayIso()
-): GeneratedPlanDraft {
-  const thisMonday = getWeekDates(refToday)[0];
-  const rawWeeks = Math.max(2, Math.ceil(diffDays(thisMonday, input.goalDate) / 7));
-  const totalWeeks = Math.min(16, Math.max(2, rawWeeks));
-  const startMonday =
-    rawWeeks > totalWeeks
-      ? addDays(getWeekDates(input.goalDate)[0], -(totalWeeks - 1) * 7)
-      : thisMonday;
+  refToday = todayIso(),
+  calibration?: AthleteHistoryCalibration | null
+): RichPlanDraft {
+  const disciplineMode = resolveDisciplineMode(input);
+  const isTri = disciplineMode === "triathlon";
+  const triFormat: TriathlonFormat | null = isTri
+    ? (input.triathlonFormat ?? "M")
+    : null;
+  const method: TrainingMethod = input.method ?? "polarized";
+  const volumeFocus: VolumeFocus = input.volumeFocus ?? "balanced";
+  const crossSport: CrossTrainSport = input.crossTrainSport ?? "bike";
+  const isTrail = disciplineMode === "run_trail" && (input.elevationGainM ?? 0) >= 500;
 
-  const isTrail = input.sport === "run" && (input.elevationGainM ?? 0) >= 500;
-  const isTri = input.sport === "other";
-  const distKm = input.distanceKm ?? (input.sport === "bike" ? 120 : 21.1);
-  const maxMinBudget = Math.max(120, Math.round(input.maxHoursPerWeek * 60));
-  const sessionsTarget = Math.min(8, Math.max(2, input.sessionsPerWeek));
-  const zoneHint = buildZoneHint(input.sport === "other" ? "run" : input.sport, phys);
+  const effectiveDistanceKm =
+    input.distanceKm ??
+    (triFormat
+      ? TRIATHLON_SPECS[triFormat].totalKm
+      : disciplineMode === "bike"
+        ? 120
+        : 21.1);
 
-  // Assign a phase to every week
-  const weekPhases: Phase[] = [];
-  for (let w = 0; w < totalWeeks; w++) {
-    const weeksLeft = totalWeeks - 1 - w;
-    if (weeksLeft === 0 || (totalWeeks >= 8 && weeksLeft === 1 && distKm >= 35)) {
-      weekPhases.push("taper");
-    } else if (w > 0 && (w + 1) % 4 === 0 && weeksLeft >= 2) {
-      weekPhases.push("recovery");
-    } else if (w < Math.floor(totalWeeks * 0.35)) {
-      weekPhases.push("base");
-    } else if (w < Math.floor(totalWeeks * 0.72)) {
-      weekPhases.push("build");
-    } else {
-      weekPhases.push("specific");
-    }
+  const { totalWeeks, startMonday, effectiveGoalDate } = resolvePlanTimeline({
+    goalDate: input.goalDate,
+    durationWeeks: input.durationWeeks,
+    refToday,
+  });
+
+  const phases = assignWeekPhases({
+    totalWeeks,
+    distanceKm: effectiveDistanceKm,
+    triFormat,
+  });
+
+  const maxHours = Math.min(30, Math.max(2, input.maxHoursPerWeek));
+  const { scales, calibrationSummary } = computeWeeklyScaleCurve({
+    phases,
+    maxHoursPerWeek: maxHours,
+    calibration,
+    useHistoryCalibration: input.useHistoryCalibration ?? true,
+  });
+
+  // Resolve target weekly session counts
+  const fallbackTotal = Math.min(14, Math.max(2, input.sessionsPerWeek ?? 4));
+  const triDefaults = triFormat ? TRIATHLON_SPECS[triFormat].defaultSessions : null;
+
+  let targetRun = 0;
+  let targetBike = 0;
+  let targetSwim = 0;
+  let targetStrength = 0;
+  let targetCross = 0;
+
+  if (isTri && triDefaults) {
+    targetSwim = input.swimSessions ?? triDefaults.swim;
+    targetBike = input.bikeSessions ?? triDefaults.bike;
+    targetRun = input.runSessions ?? triDefaults.run;
+    targetStrength =
+      input.strengthSessions ?? (input.includeStrength === false ? 0 : triDefaults.strength);
+  } else if (disciplineMode === "bike") {
+    targetStrength =
+      input.strengthSessions ?? (input.includeStrength ? 1 : 0);
+    targetCross =
+      input.crossTrainSessions ?? (input.includeCrossTraining ? 1 : 0);
+    targetBike =
+      input.bikeSessions ?? Math.max(2, fallbackTotal - targetStrength - targetCross);
+  } else {
+    targetStrength =
+      input.strengthSessions ?? (input.includeStrength ? 1 : 0);
+    targetCross =
+      input.crossTrainSessions ?? (input.includeCrossTraining ? 1 : 0);
+    targetRun =
+      input.runSessions ?? Math.max(2, fallbackTotal - targetStrength - targetCross);
   }
 
-  // Group contiguous weeks into readable blocks (merging single recovery weeks into their block label or standalone)
-  const blocks: GeneratedPlanDraft["blocks"] = [];
-  let blockStart = 0;
-  for (let w = 0; w < totalWeeks; w++) {
-    const isLast = w === totalWeeks - 1;
-    const nextDiff = !isLast && weekPhases[w + 1] !== weekPhases[w];
-    if (isLast || nextDiff) {
-      const phase = weekPhases[w];
-      const loadFactor =
-        phase === "taper"
-          ? 0.58
-          : phase === "recovery"
-            ? 0.74
-            : phase === "base"
-              ? 0.82
-              : phase === "build"
-                ? 0.94
-                : 1.0;
-      const targetWeeklyTss = Math.round(maxMinBudget * 0.82 * loadFactor);
-      const phaseNames: Record<Phase, string> = {
-        base: "Fondation aérobie",
-        build: "Développement & Seuil",
-        specific: isTrail ? "Spécifique Trail & D+" : "Spécifique Allure Course",
-        recovery: "Semaine d'assimilation",
-        taper: "Affûtage & Fraîcheur",
-      };
-      blocks.push({
-        name: phaseNames[phase],
-        phase,
-        startDate: addDays(startMonday, blockStart * 7),
-        endDate: addDays(startMonday, w * 7 + 6),
-        targetWeeklyTss,
-      });
-      blockStart = w + 1;
-    }
-  }
+  const totalWeeklySessions =
+    targetRun + targetBike + targetSwim + targetStrength + targetCross;
+  const allowDoubleDay =
+    method === "double_threshold" &&
+    (input.allowDoubleDay ?? (totalWeeklySessions >= 6 || maxHours >= 8));
 
+  const sessions: RichPlanSession[] = [];
+  const weeklyTssTotals: number[] = [];
   const dayOffsets = [1, 3, 5, 6, 2, 4, 0];
-  const sessions: GeneratedPlanDraft["sessions"] = [];
   let seq = 0;
 
   for (let w = 0; w < totalWeeks; w++) {
-    const phase = weekPhases[w];
+    const phase = phases[w];
     const weekStart = addDays(startMonday, w * 7);
-    const progression = totalWeeks > 2 ? 0.76 + (w / Math.max(1, totalWeeks - 2)) * 0.24 : 0.9;
-    const weekScale =
-      phase === "taper"
-        ? w === totalWeeks - 1
-          ? 0.5
-          : 0.7
-        : phase === "recovery"
-          ? 0.74
-          : Math.min(1, progression);
+    const isFinalRaceWeek = phase === "taper" && w === totalWeeks - 1;
+    const weekBudgetMin = Math.max(90, Math.round(maxHours * 60 * scales[w]));
 
-    const weekBudgetMin = Math.max(90, Math.round(maxMinBudget * weekScale));
-    const weekSessionsCount =
-      phase === "taper" && w === totalWeeks - 1
-        ? Math.max(2, Math.min(3, sessionsTarget - 1))
-        : sessionsTarget;
+    const weekStrengthCount = isFinalRaceWeek ? 0 : targetStrength;
+    const strengthMinTotal = weekStrengthCount * (phase === "taper" || phase === "recovery" ? 25 : 40);
+    const enduranceBudgetMin = Math.max(75, weekBudgetMin - strengthMinTotal);
 
-    const plannedThisWeek: Array<{
-      sport: SportType;
-      title: string;
-      min: number;
-      intensity: "easy" | "tempo" | "hard" | "strength";
-      notes: string;
-      structure: WorkoutStep[];
-    }> = [];
+    const planned: BuiltSessionTemplate[] = [];
 
-    const primarySport: SportType = isTri ? "run" : input.sport;
+    if (isTri && triFormat) {
+      const weights = getTriathlonVolumeWeights(triFormat, volumeFocus);
+      const swimCount = isFinalRaceWeek ? Math.min(1, targetSwim) : targetSwim;
+      const bikeCount = isFinalRaceWeek ? Math.min(2, targetBike) : targetBike;
+      const runCount = isFinalRaceWeek ? Math.min(2, targetRun) : targetRun;
 
-    // 1. Key quality session (Z2 threshold or Z3 VO2max / hills)
-    const qualityMin = Math.min(
-      Math.max(40, Math.round(weekBudgetMin * 0.24)),
-      primarySport === "bike" ? 90 : 70
-    );
-    const workMin = Math.max(12, Math.round(qualityMin * 0.45));
-    const warmMin = Math.max(10, Math.round((qualityMin - workMin) * 0.55));
-    const coolMin = Math.max(8, qualityMin - workMin - warmMin);
+      const activeWeightSum =
+        (swimCount > 0 ? weights.swim : 0) +
+        (bikeCount > 0 ? weights.bike : 0) +
+        (runCount > 0 ? weights.run : 0) || 1;
+      const swimBudget = swimCount > 0 ? Math.round((enduranceBudgetMin * weights.swim) / activeWeightSum) : 0;
+      const bikeBudget = bikeCount > 0 ? Math.round((enduranceBudgetMin * weights.bike) / activeWeightSum) : 0;
+      const runBudget = runCount > 0 ? Math.max(35, enduranceBudgetMin - swimBudget - bikeBudget) : 0;
 
-    if (phase === "taper") {
-      plannedThisWeek.push({
-        sport: primarySport,
-        title: "Rappel d'allure court (fraîcheur)",
-        min: Math.min(45, qualityMin),
-        intensity: "tempo",
-        notes: `3×4 min en Z2 souple, récup complète · ${zoneHint}`,
-        structure: makeSteps([
-          { type: "warmup", min: 15, zone: "Z1", label: "Échauffement facile" },
-          { type: "active", min: 12, zone: "Z2", label: "3×4' allure cible" },
-          { type: "cooldown", min: 13, zone: "Z1", label: "Retour au calme" },
-        ]),
-      });
-    } else if (phase === "base" || phase === "recovery") {
-      plannedThisWeek.push({
-        sport: primarySport,
-        title:
-          primarySport === "bike"
-            ? "Tempo / Sweet-Spot Z2"
-            : isTrail
-              ? "Côtes courtes dynamiques"
-              : "Tempo aérobie Z2",
-        min: qualityMin,
-        intensity: "tempo",
-        notes: `${zoneHint}`,
-        structure: makeSteps([
-          { type: "warmup", min: warmMin, zone: "Z1", label: "Échauffement Z1" },
-          { type: "active", min: workMin, zone: "Z2", label: "Blocs Z2 maîtrisés" },
-          { type: "cooldown", min: coolMin, zone: "Z1", label: "Retour au calme" },
-        ]),
-      });
-    } else if (phase === "build") {
-      const isVmaWeek = w % 2 === 1;
-      plannedThisWeek.push({
-        sport: primarySport,
-        title: isVmaWeek
-          ? primarySport === "bike"
-            ? "Intervalles PMA Z3 (5×3 min)"
-            : isTrail
-              ? "Puissance en côte Z3 (8×2 min)"
-              : "Fractionné Z3 (6×3 min)"
-          : primarySport === "bike"
-            ? "Seuil FTP Z2 (3×12 min)"
-            : "Seuil LT2 Z2 (3×10 min)",
-        min: qualityMin,
-        intensity: isVmaWeek ? "hard" : "tempo",
-        notes: `${zoneHint}`,
-        structure: makeSteps([
-          { type: "warmup", min: warmMin, zone: "Z1", label: "Échauffement progressif" },
-          {
-            type: "active",
-            min: Math.round(workMin * 0.7),
-            zone: isVmaWeek ? "Z3" : "Z2",
-            label: isVmaWeek ? "Intervalles Z3" : "Blocs au seuil Z2",
-          },
-          { type: "recovery", min: Math.round(workMin * 0.3), zone: "Z1", label: "Récupérations Z1" },
-          { type: "cooldown", min: coolMin, zone: "Z1", label: "Retour au calme" },
-        ]),
-      });
-    } else {
-      plannedThisWeek.push({
-        sport: primarySport,
-        title: isTrail
-          ? "Spécifique Trail : enchaînement montées/descentes"
-          : `Allure spécifique ${input.raceName.slice(0, 28)}`,
-        min: qualityMin,
-        intensity: "tempo",
-        notes: `Travail à l'allure objectif · ${zoneHint}`,
-        structure: makeSteps([
-          { type: "warmup", min: warmMin, zone: "Z1", label: "Échauffement Z1" },
-          { type: "active", min: workMin, zone: "Z2", label: "Blocs allure spécifique" },
-          { type: "cooldown", min: coolMin, zone: "Z1", label: "Retour au calme" },
-        ]),
-      });
-    }
-
-    // 2. Long endurance session (Z1, with Z2 finish in specific phase)
-    const longMin = Math.min(
-      Math.max(55, Math.round(weekBudgetMin * 0.34)),
-      primarySport === "bike" ? 210 : isTrail ? 165 : distKm >= 40 ? 135 : 105
-    );
-    const hasSpecificFinish = phase === "specific" && longMin >= 70;
-    plannedThisWeek.push({
-      sport: isTri ? "bike" : primarySport,
-      title: isTrail
-        ? "Sortie longue vallonnée (D+)"
-        : primarySport === "bike" || isTri
-          ? "Sortie longue endurance vélo"
-          : hasSpecificFinish
-            ? "Sortie longue + final allure cible"
-            : "Sortie longue endurance fondamentale",
-      min: longMin,
-      intensity: hasSpecificFinish ? "tempo" : "easy",
-      notes: isTrail
-        ? "Rando-course en côtes, nutrition & hydratation testées"
-        : `Majorité en Z1 confortable · ${zoneHint}`,
-      structure: hasSpecificFinish
-        ? makeSteps([
-            { type: "active", min: longMin - 25, zone: "Z1", label: "Endurance Z1" },
-            { type: "active", min: 15, zone: "Z2", label: "Final Z2" },
-            { type: "cooldown", min: 10, zone: "Z1", label: "Retour au calme" },
-          ])
-        : makeSteps([{ type: "active", min: longMin, zone: "Z1", label: "Endurance Z1 continue" }]),
-    });
-
-    // 3. Optional strength session (except final taper week)
-    if (input.includeStrength && weekSessionsCount >= 3 && !(phase === "taper" && w === totalWeeks - 1)) {
-      plannedThisWeek.push({
-        sport: "strength",
-        title: isTrail ? "Renforcement trail (gainage & excentrique)" : "Renforcement musculaire & gainage",
-        min: 35,
-        intensity: "strength",
-        notes: "Squats unilatéraux, fentes, gainage, proprioception",
-        structure: makeSteps([
-          { type: "warmup", min: 5, zone: "Z1", label: "Mobilité articulaire" },
-          { type: "active", min: 25, zone: "Z1", label: "Circuit PPG / force" },
-          { type: "cooldown", min: 5, zone: "Z1", label: "Étirements légers" },
-        ]),
-      });
-    }
-
-    // 4. Fill remaining slots with polarized Z1 aerobic / cross-training / tri sessions
-    const remainingSlots = Math.max(0, weekSessionsCount - plannedThisWeek.length);
-    const usedMin = plannedThisWeek.reduce((acc, s) => acc + s.min, 0);
-    const leftMin = Math.max(remainingSlots * 35, weekBudgetMin - usedMin);
-
-    for (let i = 0; i < remainingSlots; i++) {
-      const slotMin = Math.min(90, Math.max(35, Math.round(leftMin / remainingSlots)));
-      let slotSport: SportType = primarySport;
-      let slotTitle = "Endurance fondamentale Z1";
-      let slotNotes = `Allure très souple en aisance respiratoire · ${zoneHint}`;
-
-      if (isTri && i === 0) {
-        slotSport = "swim";
-        slotTitle = "Natation technique & endurance CSS";
-        slotNotes = buildZoneHint("swim", phys);
-      } else if ((input.includeCrossTraining || isTri) && i === remainingSlots - 1 && primarySport === "run") {
-        slotSport = "bike";
-        slotTitle = "Vélo récupération / croisé Z1";
-        slotNotes = `Décharge articulaire en moulinant · ${buildZoneHint("bike", phys)}`;
-      } else if (i === 1 && primarySport === "run" && phase !== "taper") {
-        slotTitle = "Footing Z1 + 6 lignes droites";
-        slotNotes = "Relâchement technique en fin de footing (6×15s rapides, récup 45s)";
+      // Swim sessions
+      if (swimCount > 0) {
+        const durs = distributeDurations(
+          swimBudget,
+          Array.from({ length: swimCount }, (_, i) => (i === 0 ? 1.15 : 0.95)),
+          30,
+          75
+        );
+        for (let i = 0; i < swimCount; i++) {
+          if (i === 0) {
+            planned.push(
+              buildQualitySession({
+                sport: "swim",
+                phase,
+                method,
+                weekIndex: w,
+                durationMin: durs[i],
+                isTrail: false,
+                raceName: input.raceName,
+                phys,
+              })
+            );
+          } else {
+            planned.push(
+              buildEasyOrCrossSession({
+                sport: "swim",
+                durationMin: durs[i],
+                isRecoverySlot: i === swimCount - 1 && swimCount >= 3,
+                phys,
+              })
+            );
+          }
+        }
       }
 
-      plannedThisWeek.push({
-        sport: slotSport,
-        title: slotTitle,
-        min: slotMin,
-        intensity: "easy",
-        notes: slotNotes,
-        structure: makeSteps([{ type: "active", min: slotMin, zone: "Z1", label: "Endurance Z1" }]),
+      // Bike sessions
+      if (bikeCount > 0) {
+        const bikeWeights = Array.from({ length: bikeCount }, (_, i) =>
+          i === 0 ? 1.55 : i === 1 ? 1.05 : 0.85
+        );
+        const durs = distributeDurations(bikeBudget, bikeWeights, 40, 260);
+        for (let i = 0; i < bikeCount; i++) {
+          if (i === 0) {
+            planned.push(
+              buildLongSession({
+                sport: "bike",
+                phase,
+                durationMin: durs[i],
+                isTrail: false,
+                isTriathlon: true,
+                triFormat,
+                phys,
+              })
+            );
+          } else if (i === 1) {
+            planned.push(
+              buildQualitySession({
+                sport: "bike",
+                phase,
+                method,
+                weekIndex: w,
+                durationMin: durs[i],
+                isTrail: false,
+                raceName: input.raceName,
+                phys,
+                slotKind: method === "double_threshold" ? "secondary_lt1" : "primary",
+              })
+            );
+          } else {
+            planned.push(
+              buildEasyOrCrossSession({
+                sport: "bike",
+                durationMin: durs[i],
+                isRecoverySlot: i === bikeCount - 1,
+                phys,
+              })
+            );
+          }
+        }
+      }
+
+      // Run sessions
+      if (runCount > 0) {
+        const runWeights = Array.from({ length: runCount }, (_, i) =>
+          i === 0 ? 1.15 : i === 1 ? 1.35 : 0.85
+        );
+        const durs = distributeDurations(runBudget, runWeights, 30, 140);
+        for (let i = 0; i < runCount; i++) {
+          if (i === 0) {
+            planned.push(
+              buildQualitySession({
+                sport: "run",
+                phase,
+                method,
+                weekIndex: w,
+                durationMin: durs[i],
+                isTrail: false,
+                raceName: input.raceName,
+                phys,
+                slotKind: method === "double_threshold" ? "secondary_lt2" : "primary",
+              })
+            );
+          } else if (i === 1) {
+            planned.push(
+              buildLongSession({
+                sport: "run",
+                phase,
+                durationMin: durs[i],
+                isTrail: false,
+                isTriathlon: true,
+                triFormat,
+                phys,
+              })
+            );
+          } else {
+            planned.push(
+              buildEasyOrCrossSession({
+                sport: "run",
+                durationMin: durs[i],
+                isRecoverySlot: i === runCount - 1,
+                withStrides: i === 2 && phase !== "taper",
+                phys,
+              })
+            );
+          }
+        }
+      }
+    } else {
+      // Mono-sport Run/Trail OR Bike with explicit cross-training and strength counts
+      const primarySport: "run" | "bike" = disciplineMode === "bike" ? "bike" : "run";
+      const rawPrimaryCount = primarySport === "bike" ? targetBike : targetRun;
+      const primaryCount = isFinalRaceWeek
+        ? Math.max(2, Math.min(3, rawPrimaryCount - 1))
+        : Math.max(1, rawPrimaryCount);
+      const crossCount = isFinalRaceWeek ? Math.min(1, targetCross) : targetCross;
+
+      // Focus weighting between primary sport and cross training
+      const crossShareBase = crossCount > 0 ? Math.min(0.45, crossCount / (primaryCount + crossCount + 0.5)) : 0;
+      const crossShare =
+        volumeFocus === "bike" && primarySport === "run" && crossCount > 0
+          ? Math.min(0.55, crossShareBase + 0.12)
+          : volumeFocus === "swim" && crossCount > 0
+            ? Math.min(0.45, crossShareBase + 0.1)
+            : volumeFocus === "run" && primarySport === "run"
+              ? crossShareBase * 0.78
+              : crossShareBase;
+
+      const crossBudget = crossCount > 0 ? Math.round(enduranceBudgetMin * crossShare) : 0;
+      const primaryBudget = Math.max(45, enduranceBudgetMin - crossBudget);
+
+      const useSecondThreshold =
+        method === "double_threshold" &&
+        phase !== "taper" &&
+        phase !== "recovery" &&
+        primaryCount >= 3;
+
+      const pWeights = Array.from({ length: primaryCount }, (_, i) => {
+        if (i === 0) return 1.15; // quality 1
+        if (i === 1) return 1.5; // long run/ride
+        if (i === 2 && useSecondThreshold) return 1.05; // quality 2 (LT2)
+        return 0.85;
       });
+      const pDurs = distributeDurations(
+        primaryBudget,
+        pWeights,
+        30,
+        primarySport === "bike" ? 240 : isTrail ? 180 : 145
+      );
+
+      for (let i = 0; i < primaryCount; i++) {
+        if (i === 0) {
+          const s = buildQualitySession({
+            sport: primarySport,
+            phase,
+            method,
+            weekIndex: w,
+            durationMin: pDurs[i],
+            isTrail,
+            raceName: input.raceName,
+            phys,
+            slotKind: useSecondThreshold ? "secondary_lt1" : "primary",
+          });
+          if (useSecondThreshold && allowDoubleDay) {
+            s.daySlot = "AM";
+            s.title = `[Matin] ${s.title}`;
+          }
+          planned.push(s);
+        } else if (i === 1) {
+          planned.push(
+            buildLongSession({
+              sport: primarySport,
+              phase,
+              durationMin: pDurs[i],
+              isTrail,
+              isTriathlon: false,
+              phys,
+            })
+          );
+        } else if (i === 2 && useSecondThreshold) {
+          const s = buildQualitySession({
+            sport: primarySport,
+            phase,
+            method,
+            weekIndex: w,
+            durationMin: pDurs[i],
+            isTrail,
+            raceName: input.raceName,
+            phys,
+            slotKind: "secondary_lt2",
+          });
+          if (allowDoubleDay) {
+            s.daySlot = "PM";
+            s.title = `[Soir] ${s.title}`;
+          }
+          planned.push(s);
+        } else {
+          planned.push(
+            buildEasyOrCrossSession({
+              sport: primarySport,
+              durationMin: pDurs[i],
+              isRecoverySlot: i === primaryCount - 1 && primaryCount >= 4,
+              withStrides: primarySport === "run" && i === 2 && phase !== "taper",
+              phys,
+            })
+          );
+        }
+      }
+
+      // Cross-training sessions
+      if (crossCount > 0) {
+        const cDurs = distributeDurations(
+          crossBudget,
+          Array.from({ length: crossCount }, () => 1),
+          35,
+          120
+        );
+        for (let i = 0; i < crossCount; i++) {
+          const cSport: "bike" | "swim" =
+            crossSport === "swim"
+              ? "swim"
+              : crossSport === "mix"
+                ? i % 2 === 0
+                  ? "bike"
+                  : "swim"
+                : primarySport === "bike"
+                  ? "swim"
+                  : "bike";
+          planned.push(
+            buildEasyOrCrossSession({
+              sport: cSport,
+              durationMin: cDurs[i],
+              isRecoverySlot: false,
+              isCrossTraining: true,
+              phys,
+            })
+          );
+        }
+      }
     }
 
-    plannedThisWeek.forEach((item, idx) => {
-      const offset = dayOffsets[idx % dayOffsets.length];
+    // Strength sessions
+    for (let i = 0; i < weekStrengthCount; i++) {
+      planned.push(
+        buildStrengthSession({
+          isTrail,
+          isTriathlon: isTri,
+          phase,
+          variantIndex: w + i,
+        })
+      );
+    }
+
+    let weekTss = 0;
+    let dayCursor = 0;
+    let doubleDayOffset: number | null = null;
+
+    planned.forEach((item) => {
+      let offset: number;
+      if (item.daySlot === "AM") {
+        offset = 1; // Tuesday AM
+        doubleDayOffset = offset;
+      } else if (item.daySlot === "PM" && doubleDayOffset !== null) {
+        offset = doubleDayOffset; // Same day Tuesday PM
+      } else {
+        offset = dayOffsets[dayCursor % dayOffsets.length];
+        if (doubleDayOffset !== null && offset === doubleDayOffset) {
+          dayCursor++;
+          offset = dayOffsets[dayCursor % dayOffsets.length];
+        }
+        dayCursor++;
+      }
+
+      const tss = estimateSessionTss(item.min, item.intensity);
+      weekTss += tss;
+
       sessions.push({
         id: `local-${seq++}`,
         weekStart,
@@ -353,22 +482,76 @@ export function generateLocalTrainingPlan(
         sport: item.sport,
         title: item.title,
         plannedDurationMin: item.min,
-        plannedTss: estimateTss(item.min, item.intensity),
+        plannedTss: tss,
         notes: item.notes,
         structure: item.structure,
+        purposeCategory: item.purposeCategory,
+        purposeExplanation: item.purposeExplanation,
+        daySlot: item.daySlot,
       });
     });
+
+    weeklyTssTotals.push(weekTss);
   }
 
+  const blocks = buildBlocksFromPhases({
+    phases,
+    startMonday,
+    weeklyTss: weeklyTssTotals,
+    isTrail,
+    disciplineMode,
+    triFormat,
+  });
+
+  const weeklyMetrics = computeWeeklyMetrics({
+    totalWeeks,
+    startMonday,
+    phases,
+    blocks,
+    sessions,
+    initialCtl: calibration?.currentCtl,
+    initialAtl: calibration?.currentAtl,
+  });
+
+  const zoneRef = isTri
+    ? buildFullAthleteZoneText(phys)
+    : buildZoneReference(disciplineMode === "bike" ? "bike" : "run", phys);
+
+  const methodExplain = buildMethodSummaryText(method, allowDoubleDay);
+  const focusNote =
+    isTri || volumeFocus !== "balanced"
+      ? ` Répartition : ${VOLUME_FOCUS_LABELS[volumeFocus]}.`
+      : "";
+
+  const planObjectiveText = isTri && triFormat
+    ? `Préparation Triathlon ${TRIATHLON_SPECS[triFormat].label} (${TRIATHLON_SPECS[triFormat].swimM}m nat / ${TRIATHLON_SPECS[triFormat].bikeKm} km vélo / ${TRIATHLON_SPECS[triFormat].runKm} km course) sur ${totalWeeks} semaines jusqu'au ${effectiveGoalDate}.${focusNote} L'objectif est de construire l'endurance multi-sports, la résistance en transition (briques) et d'arriver frais le jour J.`
+    : `Préparation ${input.raceName} (${effectiveDistanceKm} km${isTrail ? `, ${Math.round(input.elevationGainM ?? 0)}m D+` : ""}) sur ${totalWeeks} semaines jusqu'au ${effectiveGoalDate} selon le modèle ${TRAINING_METHOD_LABELS[method]}.${focusNote}`;
+
+  const summary = `Plan ${TRAINING_METHOD_LABELS[method]} sur ${totalWeeks} semaines (${sessions.length} séances, max ${maxHours} h/sem${triFormat ? `, Tri ${triFormat}` : ""}) calibré sur tes seuils (${zoneRef}).`;
+
   return {
-    summary: `Plan polarisé 3 zones sur ${totalWeeks} semaines (${sessions.length} séances, max ${input.maxHoursPerWeek} h/sem) calibré sur tes seuils actuels (${zoneHint}).`,
+    summary,
     planName: input.raceName,
-    sport: input.sport,
-    goalDate: input.goalDate,
-    distanceKm: input.distanceKm ?? null,
+    sport: isTri ? "other" : disciplineMode === "bike" ? "bike" : "run",
+    goalDate: effectiveGoalDate,
+    distanceKm: effectiveDistanceKm,
     elevationGainM: input.elevationGainM ?? null,
     location: input.location ?? null,
     isFlexible: input.isFlexible,
+    metadata: {
+      disciplineMode,
+      triathlonFormat: triFormat,
+      method,
+      volumeFocus,
+      maxHoursPerWeek: maxHours,
+      totalWeeks,
+      allowDoubleDay,
+      planObjectiveText,
+      methodologyExplanation: methodExplain,
+      calibrationSummary,
+      zoneReferenceText: zoneRef,
+      weeklyMetrics,
+    },
     blocks,
     sessions,
   };
@@ -391,7 +574,6 @@ export function adaptWeekLocally(input: {
 
   if (input.preset === "busy") {
     const keepCount = Math.max(1, base.length - 1);
-    // Keep longest / highest TSS sessions first, trimmed by 18%
     const sorted = [...base].sort((a, b) => b.plannedTss - a.plannedTss).slice(0, keepCount);
     const sessions =
       sorted.length > 0
@@ -439,7 +621,7 @@ export function adaptWeekLocally(input: {
                   ? "Mobilité & récupération active"
                   : `Récupération facile Z1 (ex: ${s.title.slice(0, 26)})`,
               plannedDurationMin: nextMin,
-              plannedTss: estimateTss(nextMin, "easy"),
+              plannedTss: estimateSessionTss(nextMin, "easy"),
               notes: "Intensité retirée — rester strictement en Z1 confortable",
               structure: makeSteps([{ type: "active", min: nextMin, zone: "Z1", label: "Z1 récupération" }]),
             };
@@ -471,7 +653,7 @@ export function adaptWeekLocally(input: {
           sport: "bike" as SportType,
           title: "Vélo endurance croisée Z1 (sans impact)",
           plannedDurationMin: bikeMin,
-          plannedTss: estimateTss(bikeMin, "easy"),
+          plannedTss: estimateSessionTss(bikeMin, "easy"),
           notes: `Remplace « ${s.title} » pour préserver les articulations`,
           structure: makeSteps([{ type: "active", min: bikeMin, zone: "Z1", label: "Vélo Z1 souple" }]),
         };
@@ -502,7 +684,6 @@ export function adaptWeekLocally(input: {
     };
   }
 
-  // "more_time"
   const sessions = [
     ...base.map((s) => ({
       sport: s.sport,
@@ -522,7 +703,8 @@ export function adaptWeekLocally(input: {
     },
   ];
   return {
-    rationale: "Ajout d'un créneau d'endurance fondamentale Z1 (45 min) pour capitaliser sur ta disponibilité.",
+    rationale:
+      "Ajout d'un créneau d'endurance fondamentale Z1 (45 min) pour capitaliser sur ta disponibilité.",
     sessions,
   };
 }

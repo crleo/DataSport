@@ -1,4 +1,5 @@
 import {
+  getEstimatorActivityBundle,
   getIntegrationsStatus,
   getOrCreateProfile,
   getThresholdHistory,
@@ -24,10 +25,11 @@ export default async function SettingsPage({
     ? (params.tab as string)
     : "profile";
 
-  const [profile, history, integrations] = await Promise.all([
+  const [profile, history, integrations, estimatorBundle] = await Promise.all([
     getOrCreateProfile(),
     getThresholdHistory(),
     getIntegrationsStatus(),
+    getEstimatorActivityBundle(),
   ]);
 
   return (
@@ -47,7 +49,11 @@ export default async function SettingsPage({
         </TabsContent>
 
         <TabsContent value="zones" className="space-y-4">
-          <ZonesThresholdsTab profile={profile} />
+          <ZonesThresholdsTab
+            profile={profile}
+            activities={estimatorBundle.activities}
+            latestRestingHr={estimatorBundle.latestRestingHr}
+          />
           <ThresholdHistoryList history={history} />
         </TabsContent>
 

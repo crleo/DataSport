@@ -346,6 +346,7 @@ export const trainingPlans = sqliteTable("training_plans", {
     .notNull()
     .default("standby"),
   notes: text("notes"),
+  metadataJson: text("metadata_json"),
   createdAt: text("created_at")
     .notNull()
     .default(sql`CURRENT_TIMESTAMP`),
@@ -395,6 +396,8 @@ export const planWorkouts = sqliteTable(
     plannedDistanceM: real("planned_distance_m"),
     plannedTss: real("planned_tss"),
     structureJson: text("structure_json"),
+    purposeCategory: text("purpose_category"),
+    purposeExplanation: text("purpose_explanation"),
     isFlexible: integer("is_flexible", { mode: "boolean" }).notNull().default(true),
     pushedWorkoutId: text("pushed_workout_id"),
   },

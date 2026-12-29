@@ -99,6 +99,7 @@ const saveGeneratedDraftSchema = z.object({
   summary: z.string().max(1000).optional().nullable(),
   isFlexible: z.boolean().default(true),
   setAsPrimaryGoal: z.boolean().optional(),
+  metadata: z.record(z.string(), z.unknown()).optional().nullable(),
   blocks: z.array(
     z.object({
       name: z.string().min(1).max(100),
@@ -116,12 +117,14 @@ const saveGeneratedDraftSchema = z.object({
       plannedDurationMin: z.coerce.number().int().min(5).max(600),
       plannedTss: z.coerce.number().min(5).max(600),
       notes: z.string().max(600).optional().nullable(),
+      purposeCategory: z.string().max(40).optional().nullable(),
+      purposeExplanation: z.string().max(600).optional().nullable(),
       structure: workoutStepsArraySchema.optional().nullable(),
     })
   ),
 });
 
-/** Saves a user-reviewed/edited Gemini draft plan as a standby training plan. */
+/** Saves a user-reviewed/edited draft plan as a standby training plan. */
 export async function saveGeneratedPlanDraftAction(input: unknown) {
   const parsed = saveGeneratedDraftSchema.safeParse(input);
   if (!parsed.success) {
@@ -143,6 +146,7 @@ export async function saveGeneratedPlanDraftAction(input: unknown) {
       location: d.location?.trim() || null,
       status: "standby",
       notes: d.summary?.trim() || null,
+      metadataJson: d.metadata ? JSON.stringify(d.metadata) : null,
       createdAt: now,
       updatedAt: now,
     })
@@ -187,6 +191,8 @@ export async function saveGeneratedPlanDraftAction(input: unknown) {
         plannedTss: Math.round(s.plannedTss),
         structureJson:
           s.structure && s.structure.length > 0 ? JSON.stringify(s.structure) : null,
+        purposeCategory: s.purposeCategory ?? null,
+        purposeExplanation: s.purposeExplanation?.trim() || null,
         isFlexible: d.isFlexible,
       })
       .run();

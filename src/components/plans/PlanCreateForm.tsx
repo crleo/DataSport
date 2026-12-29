@@ -3,7 +3,6 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
-import type { RaceCatalogItem } from "@/lib/race/race-catalog";
 import { SPORT_LABELS, SPORT_VALUES, type SportType } from "@/lib/schemas/settings";
 import { createTrainingPlanAction } from "@/actions/plans";
 import { addDays, todayIso } from "@/lib/date";
@@ -12,11 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
 
-export function PlanCreateForm({
-  selectedRace,
-}: {
-  selectedRace?: RaceCatalogItem | null;
-}) {
+export function PlanCreateForm() {
   const router = useRouter();
   const [name, setName] = React.useState("");
   const [sport, setSport] = React.useState<SportType>("run");
@@ -26,18 +21,6 @@ export function PlanCreateForm({
   const [location, setLocation] = React.useState("");
   const [setAsPrimaryGoal, setSetAsPrimaryGoal] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
-
-  React.useEffect(() => {
-    if (!selectedRace) return;
-    setName(selectedRace.name);
-    setSport(selectedRace.sport);
-    setGoalDate(selectedRace.date);
-    setDistanceKm(String(selectedRace.distanceKm));
-    setElevationGainM(
-      selectedRace.elevationGainM > 0 ? String(selectedRace.elevationGainM) : ""
-    );
-    setLocation(selectedRace.location);
-  }, [selectedRace]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();

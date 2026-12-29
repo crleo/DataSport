@@ -1,12 +1,15 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import {
   athleteProfile,
+  dailyWellness,
   oauthTokens,
   thresholdHistory,
+  workouts,
   type AthleteProfileRow,
   type ThresholdHistoryRow,
 } from "@/db/schema";
+import type { ActivityPerfSummary } from "@/lib/physiology/performance-estimator";
 
 /** Ensures singleton athlete_profile (id = 1) exists and returns it. */
 export async function getOrCreateProfile(): Promise<AthleteProfileRow> {
@@ -42,6 +45,47 @@ export async function getThresholdHistory(): Promise<ThresholdHistoryRow[]> {
     .from(thresholdHistory)
     .orderBy(desc(thresholdHistory.effectiveDate))
     .all();
+}
+
+export interface EstimatorActivityBundle {
+  activities: ActivityPerfSummary[];
+  latestRestingHr: number | null;
+}
+
+/** Loads completed workouts & latest resting HR for automatic threshold/race-time estimation. */
+export async function getEstimatorActivityBundle(): Promise<EstimatorActivityBundle> {
+  const [rows, wellnessRow] = await Promise.all([
+    db
+      .select({
+        id: workouts.id,
+        date: workouts.date,
+        sport: workouts.sport,
+        title: workouts.title,
+        durationSec: workouts.durationSec,
+        distanceM: workouts.distanceM,
+        avgPaceSecKm: workouts.avgPaceSecKm,
+        avgPowerW: workouts.avgPowerW,
+        normalizedPowerW: workouts.normalizedPowerW,
+        avgHr: workouts.avgHr,
+        maxHr: workouts.maxHr,
+      })
+      .from(workouts)
+      .where(eq(workouts.status, "completed"))
+      .orderBy(desc(workouts.date))
+      .all(),
+    db
+      .select({ restingHr: dailyWellness.restingHr })
+      .from(dailyWellness)
+      .where(isNotNull(dailyWellness.restingHr))
+      .orderBy(desc(dailyWellness.date))
+      .limit(1)
+      .get(),
+  ]);
+
+  return {
+    activities: rows,
+    latestRestingHr: wellnessRow?.restingHr ?? null,
+  };
 }
 
 export async function getIntegrationsStatus() {

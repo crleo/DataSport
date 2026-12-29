@@ -5,6 +5,11 @@ import { Archive, CheckCircle2, Plus, Trash2 } from "lucide-react";
 import type { PlanBlockRow, PlanWorkoutRow, TrainingPlanRow } from "@/db/schema";
 import { SPORT_LABELS } from "@/lib/schemas/settings";
 import {
+  TRAINING_METHOD_LABELS,
+  VOLUME_FOCUS_LABELS,
+  type PlanMetadataSnapshot,
+} from "@/lib/training/plan-types";
+import {
   addPlanBlockAction,
   deletePlanBlockAction,
   deleteTrainingPlanAction,
@@ -17,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input, Label } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/select";
+import { PlanExportButtons } from "./PlanExportButtons";
 import { PlanWorkoutsCard } from "./PlanWorkoutsCard";
 
 const PHASE_LABELS: Record<PlanBlockRow["phase"], string> = {
@@ -31,11 +37,13 @@ export function PlanDetailPanel({
   plan,
   blocks,
   planWorkouts,
+  metadata,
   today,
 }: {
   plan: TrainingPlanRow;
   blocks: PlanBlockRow[];
   planWorkouts: PlanWorkoutRow[];
+  metadata?: PlanMetadataSnapshot | null;
   today: string;
 }) {
   const [bName, setBName] = React.useState("Bloc Base");
@@ -96,14 +104,24 @@ export function PlanDetailPanel({
               </Badge>
             </div>
             <p className="text-xs text-muted-foreground">{metaParts.join(" · ")}</p>
-            {plan.notes && (
-              <p className="text-xs text-muted-foreground/90 max-w-2xl">
-                {plan.notes}
+            {metadata && (
+              <div className="flex flex-wrap gap-1.5 pt-0.5">
+                <Badge variant="outline">{TRAINING_METHOD_LABELS[metadata.method]}</Badge>
+                <Badge variant="outline">{VOLUME_FOCUS_LABELS[metadata.volumeFocus]}</Badge>
+                {metadata.triathlonFormat && (
+                  <Badge variant="outline">Triathlon {metadata.triathlonFormat}</Badge>
+                )}
+              </div>
+            )}
+            {(metadata?.planObjectiveText || plan.notes) && (
+              <p className="text-xs text-muted-foreground/90 max-w-2xl leading-relaxed">
+                {metadata?.planObjectiveText ?? plan.notes}
               </p>
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <PlanExportButtons planId={plan.id} />
             <Button size="sm" onClick={onValidate} disabled={busy}>
               <CheckCircle2 className="h-3.5 w-3.5" />
               Valider → Lots / Calendrier
