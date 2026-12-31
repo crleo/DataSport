@@ -1,7 +1,7 @@
 import { GoogleGenAI, Type, type Schema } from "@google/genai";
 import { getOrCreateProfile } from "@/db/queries/settings";
 import { aiMealEstimateSchema, type AiMealEstimate } from "@/lib/schemas/nutrition";
-import { callOpenAiCompat, extractJsonObject } from "@/lib/ai/openai-compat";
+import { callOpenAiCompat, extractJsonObject, streamOpenAiCompat } from "@/lib/ai/openai-compat";
 
 export const GEMINI_FALLBACK_MODELS = [
   "gemini-3.5-flash-lite",
@@ -227,4 +227,77 @@ export async function generateCoachReply(params: {
   });
 
   return { text: result, modelUsed };
+}
+
+export async function streamCoachReply(params: {
+  systemContext: string;
+  history: Array<{ role: "user" | "assistant"; content: string }>;
+  userMessage: string;
+  onToken: (delta: string) => void;
+}): Promise<{ text: string; modelUsed: string }> {
+  const profile = await getOrCreateProfile();
+  if (profile.aiProvider === "openai_compat") {
+    const baseUrl =
+      profile.openaiBaseUrl?.trim() ||
+      process.env.OPENAI_BASE_URL?.trim() ||
+      "https://api.groq.com/openai/v1";
+    const model =
+      profile.openaiModel?.trim() ||
+      process.env.OPENAI_MODEL?.trim() ||
+      "llama-3.3-70b-versatile";
+    const apiKey =
+      profile.openaiApiKeyOverride?.trim() ||
+      process.env.OPENAI_API_KEY?.trim() ||
+      null;
+    return streamOpenAiCompat({
+      baseUrl,
+      apiKey,
+      model,
+      messages: [
+        { role: "system", content: params.systemContext },
+        ...params.history.slice(-12),
+        { role: "user", content: params.userMessage },
+      ],
+      onToken: params.onToken,
+    });
+  }
+
+  const contents = [
+    ...params.history.slice(-12).map((m) => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: m.content }],
+    })),
+    { role: "user", parts: [{ text: params.userMessage }] },
+  ];
+
+  const { ai, models } = await resolveGeminiConfig();
+  let lastError: unknown;
+  for (const model of models) {
+    let emittedAny = false;
+    try {
+      const responseStream = await ai.models.generateContentStream({
+        model,
+        contents,
+        config: { systemInstruction: params.systemContext },
+      });
+      let fullText = "";
+      for await (const chunk of responseStream) {
+        const piece = chunk.text ?? "";
+        if (piece) {
+          emittedAny = true;
+          fullText += piece;
+          params.onToken(piece);
+        }
+      }
+      const trimmed = fullText.trim();
+      if (!trimmed) throw new Error("Réponse vide du Coach Gemini.");
+      return { text: trimmed, modelUsed: model };
+    } catch (err) {
+      lastError = err;
+      if (emittedAny || !isRetryableModelError(err)) throw err;
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error("Tous les modèles Gemini sont indisponibles.");
 }

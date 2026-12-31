@@ -7,7 +7,7 @@ import type {
 } from "@/lib/race/gpx-race-planner";
 import { PrepaNavSwitch } from "@/components/plans/PrepaNavSwitch";
 import { RaceGpxCreator } from "@/components/race/RaceGpxCreator";
-import { RaceElevationChart } from "@/components/race/RaceElevationChart";
+import { RaceInteractiveProfile } from "@/components/race/RaceInteractiveProfile";
 import { RaceSplitsCard } from "@/components/race/RaceSplitsCard";
 import { cn } from "@/lib/utils";
 
@@ -60,7 +60,7 @@ export default async function RacePage({
 
       {active && nutrition && (
         <>
-          <RaceElevationChart
+          <RaceInteractiveProfile
             points={profilePoints}
             distanceM={active.distanceM}
             elevationGainM={active.elevationGainM}

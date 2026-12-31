@@ -1,6 +1,12 @@
-import { and, asc, eq, gte, inArray, lte, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { db } from "@/db";
-import { dailyWellness, workouts, workoutStreams, type WorkoutRow } from "@/db/schema";
+import {
+  dailyWellness,
+  injuryLogs,
+  workouts,
+  workoutStreams,
+  type WorkoutRow,
+} from "@/db/schema";
 import { addDays, todayIso } from "@/lib/date";
 import type { WorkoutCurvesData, WorkoutStreamsData } from "@/lib/schemas/workout";
 import {
@@ -16,6 +22,11 @@ import {
   extractBikeLabSeries,
   extractRunLabSeries,
 } from "@/lib/physiology/labs";
+import {
+  buildLoadRecoveryCorrelation,
+  buildRecoverySeries,
+  computeRecoveryOverview,
+} from "@/lib/physiology/recovery";
 import {
   aggregateBikeMmp,
   aggregateBikeScatter,
@@ -40,36 +51,75 @@ export async function getAnalyticsPageData(rangeParam?: string) {
   const historyDays = rangeParam === "180d" ? 180 : rangeParam === "28d" ? 28 : 90;
   const fetchStart = addDays(today, -(historyDays + 60));
   const fetchEnd = addDays(today, 14);
+  const wellnessStart = addDays(today, -(historyDays + 28));
+  const annualStart = addDays(today, -364);
 
-  const [profile, thresholdHistory, windowWorkouts, allEnduranceCompleted, recentWellness, dej14] =
-    await Promise.all([
-      getOrCreateProfile(),
-      getThresholdHistory(),
-      db
-        .select()
-        .from(workouts)
-        .where(and(gte(workouts.date, fetchStart), lte(workouts.date, fetchEnd)))
-        .orderBy(asc(workouts.date))
-        .all(),
-      db
-        .select()
-        .from(workouts)
-        .where(
-          and(
-            eq(workouts.status, "completed"),
-            or(eq(workouts.sport, "run"), eq(workouts.sport, "bike"))
-          )
+  const [
+    profile,
+    thresholdHistory,
+    windowWorkouts,
+    allEnduranceCompleted,
+    wellnessHistory,
+    dej14,
+    injuries,
+    annualWorkouts,
+  ] = await Promise.all([
+    getOrCreateProfile(),
+    getThresholdHistory(),
+    db
+      .select()
+      .from(workouts)
+      .where(and(gte(workouts.date, fetchStart), lte(workouts.date, fetchEnd)))
+      .orderBy(asc(workouts.date))
+      .all(),
+    db
+      .select()
+      .from(workouts)
+      .where(
+        and(
+          eq(workouts.status, "completed"),
+          or(eq(workouts.sport, "run"), eq(workouts.sport, "bike"))
         )
-        .orderBy(asc(workouts.date))
-        .all(),
-      db
-        .select()
-        .from(dailyWellness)
-        .where(and(gte(dailyWellness.date, addDays(today, -14)), lte(dailyWellness.date, today)))
-        .orderBy(asc(dailyWellness.date))
-        .all(),
-      computeDejForDateRange(addDays(today, -13), today),
-    ]);
+      )
+      .orderBy(asc(workouts.date))
+      .all(),
+    db
+      .select()
+      .from(dailyWellness)
+      .where(and(gte(dailyWellness.date, wellnessStart), lte(dailyWellness.date, today)))
+      .orderBy(asc(dailyWellness.date))
+      .all(),
+    computeDejForDateRange(addDays(today, -13), today),
+    db
+      .select()
+      .from(injuryLogs)
+      .orderBy(desc(injuryLogs.date), desc(injuryLogs.createdAt))
+      .limit(50)
+      .all(),
+    db
+      .select({
+        id: workouts.id,
+        date: workouts.date,
+        sport: workouts.sport,
+        title: workouts.title,
+        durationSec: workouts.durationSec,
+        distanceM: workouts.distanceM,
+        tss: workouts.tss,
+      })
+      .from(workouts)
+      .where(
+        and(
+          eq(workouts.status, "completed"),
+          gte(workouts.date, annualStart),
+          lte(workouts.date, today)
+        )
+      )
+      .orderBy(asc(workouts.date))
+      .all(),
+  ]);
+
+  const from14 = addDays(today, -14);
+  const recentWellness = wellnessHistory.filter((w) => w.date >= from14);
 
   // Resolve curves from cached analyticsJson (v4) or lazily compute from streams for instant display
   const missingIds: string[] = [];
@@ -170,6 +220,15 @@ export async function getAnalyticsPageData(rangeParam?: string) {
     acwr: pmc.current.acwr,
   });
 
+  const recoveryOverview = computeRecoveryOverview(wellnessHistory, today);
+  const recoverySeries = buildRecoverySeries({
+    wellnessRows: wellnessHistory,
+    workouts: windowWorkouts,
+    today,
+    historyDays,
+  });
+  const loadRecovery = buildLoadRecoveryCorrelation(recoverySeries);
+
   return {
     today,
     historyDays,
@@ -195,5 +254,10 @@ export async function getAnalyticsPageData(rangeParam?: string) {
     bikeScatter,
     bikeFatigueDecay,
     outdatedAnalyticsCount,
+    recoveryOverview,
+    recoverySeries,
+    loadRecovery,
+    injuries,
+    annualWorkouts,
   };
 }

@@ -160,7 +160,7 @@ async function fetchStravaStreams(
   activityId: string,
   accessToken: string
 ): Promise<WorkoutStreamsData | null> {
-  const keys = "time,heartrate,watts,velocity_smooth,altitude,cadence";
+  const keys = "time,heartrate,watts,velocity_smooth,altitude,cadence,latlng";
   const res = await fetch(
     `${STRAVA_API}/activities/${activityId}/streams?keys=${keys}&key_by_type=true`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
@@ -176,6 +176,15 @@ async function fetchStravaStreams(
     typeof v === "number" && v > 0.5 ? roundTo(1000 / v, 1) : null
   );
 
+  const rawLatLng: Array<[number, number] | null> = data?.latlng?.data ?? [];
+  const hasGps = rawLatLng.length === t.length && rawLatLng.some((p) => Array.isArray(p));
+  const lat = hasGps
+    ? rawLatLng.map((p) => (Array.isArray(p) && Number.isFinite(p[0]) ? roundTo(p[0], 5) : null))
+    : undefined;
+  const lon = hasGps
+    ? rawLatLng.map((p) => (Array.isArray(p) && Number.isFinite(p[1]) ? roundTo(p[1], 5) : null))
+    : undefined;
+
   return {
     t,
     hr: data?.heartrate?.data ?? undefined,
@@ -183,6 +192,8 @@ async function fetchStravaStreams(
     speed: speed.length ? speed : undefined,
     pace: pace.length ? pace : undefined,
     elev: data?.altitude?.data ?? undefined,
+    lat,
+    lon,
     cadence: data?.cadence?.data ?? undefined,
   };
 }

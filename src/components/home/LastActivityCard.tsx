@@ -8,6 +8,7 @@ import { formatFrDateLabel } from "@/lib/date";
 import { formatDuration, formatPace } from "@/lib/utils";
 import { Card, CardContent } from "@/components/ui/card";
 import { SPORT_ACCENT } from "@/components/calendar/sport-styles";
+import { QuickRpeBar } from "./QuickRpeBar";
 
 const SOURCE_LABELS: Record<WorkoutRow["source"], string> = {
   strava: "Strava",
@@ -178,6 +179,8 @@ export function LastActivityCard({
         </div>
 
         {sparkline && <ActivitySparkline points={sparkline.points} metric={sparkline.metric} />}
+
+        <QuickRpeBar workoutId={workout.id} initialRpe={workout.rpe} />
 
         {/* Compact secondary telemetry & 3-zone bar */}
         <div className="space-y-2">

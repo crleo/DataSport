@@ -1,11 +1,13 @@
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, ne } from "drizzle-orm";
 import { db } from "@/db";
 import {
   dailyWellness,
+  injuryLogs,
   workouts,
   workoutStreams,
   workoutTemplates,
   type DailyWellnessRow,
+  type InjuryLogRow,
   type WorkoutRow,
   type WorkoutTemplateRow,
 } from "@/db/schema";
@@ -26,6 +28,7 @@ export interface HomePageData {
   lastActivity: WorkoutRow | null;
   lastActivitySparkline: { points: number[]; metric: "hr" | "elev" | "pace" } | null;
   templates: WorkoutTemplateRow[];
+  activeInjuries: InjuryLogRow[];
 }
 
 function extractSparkline(
@@ -66,7 +69,7 @@ export async function getHomePageData(): Promise<HomePageData> {
   const monday = weekDates[0];
   const sunday = weekDates[6];
 
-  const [profile, todayWellnessRow, weekWorkouts, dejRange, lastCompleted, templates] =
+  const [profile, todayWellnessRow, weekWorkouts, dejRange, lastCompleted, templates, activeInjuries] =
     await Promise.all([
       getOrCreateProfile(),
       db.select().from(dailyWellness).where(eq(dailyWellness.date, today)).get(),
@@ -88,6 +91,12 @@ export async function getHomePageData(): Promise<HomePageData> {
         .select()
         .from(workoutTemplates)
         .orderBy(desc(workoutTemplates.updatedAt))
+        .all(),
+      db
+        .select()
+        .from(injuryLogs)
+        .where(ne(injuryLogs.status, "resolved"))
+        .orderBy(desc(injuryLogs.date), desc(injuryLogs.createdAt))
         .all(),
     ]);
 
@@ -116,5 +125,6 @@ export async function getHomePageData(): Promise<HomePageData> {
     lastActivity: lastCompleted ?? null,
     lastActivitySparkline,
     templates,
+    activeInjuries,
   };
 }

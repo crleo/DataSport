@@ -59,6 +59,17 @@ export function WeekHeader({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-lg border border-border p-0.5 text-xs">
+            <span className="rounded-md bg-secondary px-2 py-1 font-semibold text-foreground">
+              Semaine
+            </span>
+            <Link
+              href={`/calendar?view=month&month=${mondayIso.slice(0, 7)}`}
+              className="rounded-md px-2 py-1 text-muted-foreground hover:text-foreground"
+            >
+              Mois
+            </Link>
+          </div>
           <Button variant="outline" size="sm" onClick={onDuplicate} disabled={duplicating}>
             <Copy className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Dupliquer → S+1</span>

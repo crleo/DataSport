@@ -473,6 +473,48 @@ export const racePlans = sqliteTable("race_plans", {
     .default(sql`CURRENT_TIMESTAMP`),
 });
 
+// 19. Journal des douleurs et blessures (V2.2)
+export const injuryLogs = sqliteTable(
+  "injury_logs",
+  {
+    id: text("id").primaryKey(),
+    date: text("date").notNull(),
+    bodyPart: text("body_part", {
+      enum: [
+        "foot",
+        "ankle",
+        "achilles",
+        "calf",
+        "shin",
+        "knee",
+        "hamstring",
+        "quad",
+        "hip",
+        "glute",
+        "lower_back",
+        "upper_body",
+        "other",
+      ],
+    }).notNull(),
+    side: text("side", { enum: ["left", "right", "bilateral", "center"] })
+      .notNull()
+      .default("bilateral"),
+    severity: integer("severity").notNull(),
+    status: text("status", { enum: ["active", "monitoring", "resolved"] })
+      .notNull()
+      .default("active"),
+    notes: text("notes"),
+    resolvedDate: text("resolved_date"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+  (table) => [index("injury_logs_status_date_idx").on(table.status, table.date)]
+);
+
 export type AthleteProfileRow = typeof athleteProfile.$inferSelect;
 export type ThresholdHistoryRow = typeof thresholdHistory.$inferSelect;
 export type OAuthTokenRow = typeof oauthTokens.$inferSelect;
@@ -491,3 +533,4 @@ export type PlanBlockRow = typeof planBlocks.$inferSelect;
 export type PlanWorkoutRow = typeof planWorkouts.$inferSelect;
 export type WeeklyTargetRow = typeof weeklyTargets.$inferSelect;
 export type RacePlanRow = typeof racePlans.$inferSelect;
+export type InjuryLogRow = typeof injuryLogs.$inferSelect;

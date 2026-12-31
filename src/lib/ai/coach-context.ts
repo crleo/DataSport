@@ -1,6 +1,6 @@
-import { and, asc, gte, lte } from "drizzle-orm";
+import { and, asc, desc, gte, lte } from "drizzle-orm";
 import { db } from "@/db";
-import { dailyWellness, workouts } from "@/db/schema";
+import { dailyWellness, injuryLogs, workouts } from "@/db/schema";
 import { addDays, todayIso } from "@/lib/date";
 import {
   computeFosterMonotony,
@@ -10,18 +10,23 @@ import {
 import { computeRedsRadar } from "@/lib/nutrition/reds-radar";
 import { computeDejForDateRange } from "@/db/queries/nutrition";
 import { getOrCreateProfile } from "@/db/queries/settings";
+import { getWorkoutAnalysisData } from "@/db/queries/workout-detail";
+import { BODY_PART_LABELS, INJURY_SIDE_LABELS, INJURY_STATUS_LABELS } from "@/lib/schemas/injury";
 import { SPORT_LABELS } from "@/lib/schemas/settings";
 import { coachWorkoutImportSchema, type CoachWorkoutImport } from "@/lib/schemas/workout";
 import { formatDuration, formatPace, formatSwimPace } from "@/lib/utils";
 
 /** Builds a compact, high-signal system prompt with the athlete's live DataSport telemetry. */
-export async function buildLiveCoachSystemPrompt(): Promise<string> {
+export async function buildLiveCoachSystemPrompt(options?: {
+  workoutId?: string | null;
+}): Promise<string> {
   const today = todayIso();
   const from14 = addDays(today, -13);
+  const from30 = addDays(today, -29);
   const from120 = addDays(today, -120);
   const to14 = addDays(today, 14);
 
-  const [profile, allWorkouts, wellness14, dej14] = await Promise.all([
+  const [profile, allWorkouts, wellness14, dej14, recentInjuries, focusedSession] = await Promise.all([
     getOrCreateProfile(),
     db
       .select()
@@ -36,6 +41,13 @@ export async function buildLiveCoachSystemPrompt(): Promise<string> {
       .orderBy(asc(dailyWellness.date))
       .all(),
     computeDejForDateRange(from14, today),
+    db
+      .select()
+      .from(injuryLogs)
+      .where(gte(injuryLogs.date, from30))
+      .orderBy(desc(injuryLogs.date))
+      .all(),
+    options?.workoutId ? getWorkoutAnalysisData(options.workoutId) : Promise.resolve(null),
   ]);
 
   const pmc = computePmcSeries({ workouts: allWorkouts, today, historyDays: 28, projectionDays: 7 });
@@ -72,6 +84,51 @@ export async function buildLiveCoachSystemPrompt(): Promise<string> {
       `${d.date}: DEJ ${Math.round(d.dejKcal)} kcal, Apports ${Math.round(d.intake.totalKcal)} kcal, Bilan ${Math.round(d.balanceKcal)} kcal, Sport net +${Math.round(d.sportNetKcal)}`
   );
 
+  const injuryLines = recentInjuries.map(
+    (i) =>
+      `${i.date} [${INJURY_STATUS_LABELS[i.status]}] ${BODY_PART_LABELS[i.bodyPart]} (${INJURY_SIDE_LABELS[i.side]}) sévérité ${i.severity}/5${i.notes ? ` — ${i.notes}` : ""}`
+  );
+
+  const focusedBlock: string[] = [];
+  if (focusedSession) {
+    const fw = focusedSession.workout;
+    const fa = focusedSession.analytics;
+    const fd = focusedSession.diagnosis;
+    const dur = formatDuration(fw.durationSec ?? fw.plannedDurationSec);
+    const dist = fw.distanceM ? `${(fw.distanceM / 1000).toFixed(2)} km` : "—";
+    const paceOrPwr =
+      fw.sport === "run" && fw.avgPaceSecKm
+        ? `Allure ${formatPace(fw.avgPaceSecKm)}${fw.ngpSecKm ? ` (NGP ${formatPace(fw.ngpSecKm)})` : ""}`
+        : fw.normalizedPowerW || fw.avgPowerW
+          ? `NP ${Math.round(fw.normalizedPowerW ?? fw.avgPowerW ?? 0)} W (moy ${Math.round(fw.avgPowerW ?? 0)} W)`
+          : "";
+    const diagLines = fd.map((d) => `${d.title} (${d.detail})`).join(" | ");
+    focusedBlock.push(
+      "",
+      "=== SÉANCE CIBLÉE PAR L'ATHLÈTE ===",
+      `${fw.date} · ${SPORT_LABELS[fw.sport]} · "${fw.title}"`,
+      `Durée ${dur} | Dist ${dist} | D+ ${Math.round(fw.elevationGainM ?? 0)}m | ${paceOrPwr} | FC ${Math.round(fw.avgHr ?? 0)}/${Math.round(fw.maxHr ?? 0)} bpm | TSS ${Math.round(fw.tss ?? 0)} | RPE ${fw.rpe ?? "—"}`,
+      `Zones: Z1 ${Math.round(fa.zoneSec.z1 / 60)}m · Z2 ${Math.round(fa.zoneSec.z2 / 60)}m · Z3 ${Math.round(fa.zoneSec.z3 / 60)}m | Découplage: ${fa.decouplingPct ?? "—"}% | EF: ${fa.efficiencyFactor ?? "—"}`,
+      ...(diagLines ? [`Diagnostic auto: ${diagLines}`] : [])
+    );
+    if (fa.durability) {
+      focusedBlock.push(
+        `Durabilité: score ${fa.durability.score ?? "—"}/100 | Dérive FC ${fa.durability.hrDriftPct ?? "—"}% | Dérive allure ${fa.durability.paceDriftPct ?? "—"}% | Dérive puissance ${fa.durability.powerDriftPct ?? "—"}%`
+      );
+    }
+    if (focusedSession.autoSplits.length > 0) {
+      const splitSummary = focusedSession.autoSplits
+        .slice(0, 15)
+        .map(
+          (s) =>
+            `km${s.index}:${s.avgPaceSecKm ? formatPace(s.avgPaceSecKm) : ""}${s.avgPowerW ? `${Math.round(s.avgPowerW)}W` : ""}/${s.avgHr ? `${Math.round(s.avgHr)}bpm` : "—"}`
+        )
+        .join(" ");
+      focusedBlock.push(`Splits (extraits): ${splitSummary}`);
+    }
+    if (fw.notes) focusedBlock.push(`Notes athlète: ${fw.notes}`);
+  }
+
   return [
     `Tu es le Coach Endurance IA intégré à DataSport. Date du jour : ${today}.`,
     `Réponds en français, de manière sobre, précise, chiffrée et orientée action (modèle 3 zones Z1 < LT1 / Z2 LT1-LT2 / Z3 > LT2, vélo analysé par puissance).`,
@@ -95,8 +152,12 @@ export async function buildLiveCoachSystemPrompt(): Promise<string> {
     "=== RÉCUPÉRATION (7j) ===",
     recentWellness.join("\n") || "Aucun check-in.",
     "",
+    "=== DOULEURS / BLESSURES (30j) ===",
+    injuryLines.join("\n") || "Aucune douleur déclarée.",
+    "",
     "=== NUTRITION DEJ (7j) ===",
     recentDej.join("\n") || "Aucune donnée.",
+    ...focusedBlock,
     "",
     "=== RÈGLE DE PROPOSITION DE SÉANCE ===",
     "Si tu proposes une séance concrète à planifier dans le calendrier, termine ta réponse par UN bloc JSON valide exactement balisé ```datasport-workout ... ``` respectant ce format :",

@@ -125,6 +125,8 @@ export const workoutStreamsSchema = z.object({
   pace: z.array(z.number().nullable()).optional(),
   speed: z.array(z.number().nullable()).optional(),
   elev: z.array(z.number().nullable()).optional(),
+  lat: z.array(z.number().nullable()).optional(),
+  lon: z.array(z.number().nullable()).optional(),
   cadence: z.array(z.number().nullable()).optional(),
   strideLengthM: z.array(z.number().nullable()).optional(),
   verticalOscCm: z.array(z.number().nullable()).optional(),

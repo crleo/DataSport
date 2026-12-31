@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import type { DailyWellnessRow, WorkoutRow, WorkoutTemplateRow } from "@/db/schema";
+import type { DailyWellnessRow, InjuryLogRow, WorkoutRow, WorkoutTemplateRow } from "@/db/schema";
 import { StaggerSection } from "@/components/ui/motion";
 import { TodayHeroCard } from "@/components/calendar/TodayHeroCard";
 import { WorkoutDetailSheet } from "@/components/calendar/WorkoutDetailSheet";
@@ -22,6 +22,7 @@ export function HomeDashboardClient({
   lastActivity,
   lastActivitySparkline,
   templates,
+  activeInjuries,
 }: {
   today: string;
   mondayLabel: string;
@@ -33,6 +34,7 @@ export function HomeDashboardClient({
   lastActivity: WorkoutRow | null;
   lastActivitySparkline: { points: number[]; metric: "hr" | "elev" | "pace" } | null;
   templates: WorkoutTemplateRow[];
+  activeInjuries: InjuryLogRow[];
 }) {
   const [selectedWorkout, setSelectedWorkout] = React.useState<WorkoutRow | null>(null);
   const [editorOpen, setEditorOpen] = React.useState(false);
@@ -59,7 +61,7 @@ export function HomeDashboardClient({
           todayIntake={todayIntakeKcal}
           today={today}
         />
-        <HomeCheckinSheet date={today} initial={todayWellness} />
+        <HomeCheckinSheet date={today} initial={todayWellness} initialInjuries={activeInjuries} />
       </StaggerSection>
 
       <StaggerSection delay={0.07}>

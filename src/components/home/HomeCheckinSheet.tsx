@@ -1,13 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, HeartPulse, Minus, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, HeartPulse, Minus, Plus } from "lucide-react";
 import { upsertWellnessAction } from "@/actions/wellness";
-import type { DailyWellnessRow } from "@/db/schema";
+import type { DailyWellnessRow, InjuryLogRow } from "@/db/schema";
+import { addDays, formatFrDateLabel } from "@/lib/date";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { showToast } from "@/components/ui/toast";
+import { CheckinInjurySection } from "./CheckinInjurySection";
 
 function ScalePills({
   label,
@@ -54,37 +56,63 @@ function ScalePills({
   );
 }
 
-/** 1-tap matte Check-in launcher opening an ergonomic bottom/right sheet. */
+/** 1-tap matte Check-in launcher with multi-day backfill & injury quick-tags. */
 export function HomeCheckinSheet({
   date,
   initial,
+  initialInjuries = [],
 }: {
   date: string;
   initial: DailyWellnessRow | null;
+  initialInjuries?: InjuryLogRow[];
 }) {
   const [open, setOpen] = React.useState(false);
-  const [sleepHours, setSleepHours] = React.useState(
-    initial?.sleepDurationMin ? (initial.sleepDurationMin / 60).toFixed(1) : ""
-  );
-  const [sleepQuality, setSleepQuality] = React.useState(
-    initial?.sleepQuality ? String(initial.sleepQuality) : ""
-  );
-  const [restingHr, setRestingHr] = React.useState(
-    initial?.restingHr ? String(initial.restingHr) : ""
-  );
-  const [hrvMs, setHrvMs] = React.useState(initial?.hrvMs ? String(initial.hrvMs) : "");
-  const [energy, setEnergy] = React.useState(initial?.energy ? String(initial.energy) : "");
-  const [soreness, setSoreness] = React.useState(
-    initial?.soreness ? String(initial.soreness) : ""
-  );
-  const [weightKg, setWeightKg] = React.useState(
-    initial?.weightKg ? String(initial.weightKg) : ""
-  );
-  const [rawSteps, setRawSteps] = React.useState(
-    initial?.rawSteps != null ? String(initial.rawSteps) : ""
-  );
-  const [notes, setNotes] = React.useState(initial?.notes ?? "");
+  const [activeDate, setActiveDate] = React.useState(date);
+  const [loadingDate, setLoadingDate] = React.useState(false);
+  const [activeInjuries, setActiveInjuries] = React.useState<InjuryLogRow[]>(initialInjuries);
+  const [sleepHours, setSleepHours] = React.useState("");
+  const [sleepQuality, setSleepQuality] = React.useState("");
+  const [restingHr, setRestingHr] = React.useState("");
+  const [hrvMs, setHrvMs] = React.useState("");
+  const [energy, setEnergy] = React.useState("");
+  const [soreness, setSoreness] = React.useState("");
+  const [weightKg, setWeightKg] = React.useState("");
+  const [rawSteps, setRawSteps] = React.useState("");
+  const [notes, setNotes] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+
+  const hydrate = React.useCallback((row: DailyWellnessRow | null) => {
+    setSleepHours(row?.sleepDurationMin ? (row.sleepDurationMin / 60).toFixed(1) : "");
+    setSleepQuality(row?.sleepQuality ? String(row.sleepQuality) : "");
+    setRestingHr(row?.restingHr ? String(row.restingHr) : "");
+    setHrvMs(row?.hrvMs ? String(row.hrvMs) : "");
+    setEnergy(row?.energy ? String(row.energy) : "");
+    setSoreness(row?.soreness ? String(row.soreness) : "");
+    setWeightKg(row?.weightKg ? String(row.weightKg) : "");
+    setRawSteps(row?.rawSteps != null ? String(row.rawSteps) : "");
+    setNotes(row?.notes ?? "");
+  }, []);
+
+  React.useEffect(() => {
+    setActiveDate(date);
+    hydrate(initial);
+    setActiveInjuries(initialInjuries);
+  }, [date, initial, initialInjuries, hydrate]);
+
+  async function loadDate(targetDate: string) {
+    setActiveDate(targetDate);
+    setLoadingDate(true);
+    try {
+      const res = await fetch(`/api/wellness?date=${encodeURIComponent(targetDate)}`);
+      const data = await res.json();
+      if (data.ok) {
+        hydrate(data.wellness ?? null);
+        if (Array.isArray(data.activeInjuries)) setActiveInjuries(data.activeInjuries);
+      }
+    } finally {
+      setLoadingDate(false);
+    }
+  }
 
   function bumpSleep(delta: number) {
     const cur = Number(sleepHours) || 7.5;
@@ -96,7 +124,7 @@ export function HomeCheckinSheet({
     e.preventDefault();
     setSaving(true);
     const res = await upsertWellnessAction({
-      date,
+      date: activeDate,
       sleepDurationMin: sleepHours ? Math.round(Number(sleepHours) * 60) : null,
       sleepQuality: sleepQuality ? Number(sleepQuality) : null,
       restingHr: restingHr ? Number(restingHr) : null,
@@ -109,7 +137,7 @@ export function HomeCheckinSheet({
     });
     setSaving(false);
     showToast(res.message, res.ok ? "success" : "error");
-    if (res.ok) setOpen(false);
+    if (res.ok && activeDate === date) setOpen(false);
   }
 
   return (
@@ -124,7 +152,14 @@ export function HomeCheckinSheet({
               <HeartPulse className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="text-xs font-bold leading-tight">Check-in matinal</p>
+              <p className="text-xs font-bold leading-tight">
+                Check-in matinal
+                {activeInjuries.length > 0 && (
+                  <span className="ml-1.5 rounded-full bg-[#df8492]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#df8492]">
+                    {activeInjuries.length} gêne{activeInjuries.length > 1 ? "s" : ""}
+                  </span>
+                )}
+              </p>
               {initial ? (
                 <p className="text-[11px] text-muted-foreground tabular-nums truncate mt-0.5">
                   {[
@@ -148,8 +183,29 @@ export function HomeCheckinSheet({
       </SheetTrigger>
 
       <SheetContent className="space-y-4">
-        <SheetTitle>Check-in du {date}</SheetTitle>
-        <form onSubmit={onSubmit} className="space-y-4">
+        <div className="space-y-2">
+          <SheetTitle>Check-in matinal</SheetTitle>
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-secondary/35 px-2 py-1.5">
+            <Button type="button" variant="ghost" size="icon" className="h-7 w-7" onClick={() => void loadDate(addDays(activeDate, -1))}>
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="text-xs font-semibold capitalize">
+              {activeDate === date ? "Aujourd'hui" : formatFrDateLabel(activeDate)} ({activeDate})
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7"
+              disabled={activeDate >= date}
+              onClick={() => void loadDate(addDays(activeDate, 1))}
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        <form onSubmit={onSubmit} className={`space-y-4 ${loadingDate ? "opacity-60 pointer-events-none" : ""}`}>
           <div className="grid gap-3">
             <ScalePills label="Qualité sommeil" value={sleepQuality} onChange={setSleepQuality} />
             <ScalePills label="Énergie / Forme" value={energy} onChange={setEnergy} />
@@ -163,41 +219,24 @@ export function HomeCheckinSheet({
                 <Button type="button" variant="outline" size="icon" onClick={() => bumpSleep(-0.5)}>
                   <Minus className="h-3.5 w-3.5" />
                 </Button>
-                <Input
-                  type="number"
-                  step="0.1"
-                  inputMode="decimal"
-                  placeholder="7.5"
-                  value={sleepHours}
-                  onChange={(e) => setSleepHours(e.target.value)}
-                />
+                <Input type="number" step="0.1" inputMode="decimal" placeholder="7.5" value={sleepHours} onChange={(e) => setSleepHours(e.target.value)} />
                 <Button type="button" variant="outline" size="icon" onClick={() => bumpSleep(0.5)}>
                   <Plus className="h-3.5 w-3.5" />
                 </Button>
               </div>
             </div>
-            <div className="space-y-1">
-              <Label>FC repos (bpm)</Label>
-              <Input type="number" inputMode="numeric" value={restingHr} onChange={(e) => setRestingHr(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>HRV (ms)</Label>
-              <Input type="number" step="0.5" inputMode="decimal" value={hrvMs} onChange={(e) => setHrvMs(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Poids (kg)</Label>
-              <Input type="number" step="0.1" inputMode="decimal" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} />
-            </div>
-            <div className="space-y-1">
-              <Label>Pas montre</Label>
-              <Input type="number" inputMode="numeric" value={rawSteps} onChange={(e) => setRawSteps(e.target.value)} />
-            </div>
+            <div className="space-y-1"><Label>FC repos (bpm)</Label><Input type="number" inputMode="numeric" value={restingHr} onChange={(e) => setRestingHr(e.target.value)} /></div>
+            <div className="space-y-1"><Label>HRV (ms)</Label><Input type="number" step="0.5" inputMode="decimal" value={hrvMs} onChange={(e) => setHrvMs(e.target.value)} /></div>
+            <div className="space-y-1"><Label>Poids (kg)</Label><Input type="number" step="0.1" inputMode="decimal" value={weightKg} onChange={(e) => setWeightKg(e.target.value)} /></div>
+            <div className="space-y-1"><Label>Pas montre</Label><Input type="number" inputMode="numeric" value={rawSteps} onChange={(e) => setRawSteps(e.target.value)} /></div>
           </div>
 
           <div className="space-y-1">
             <Label>Notes</Label>
             <Input placeholder="Ressenti matinal..." value={notes} onChange={(e) => setNotes(e.target.value)} />
           </div>
+
+          <CheckinInjurySection date={activeDate} activeInjuries={activeInjuries} onChanged={() => void loadDate(activeDate)} />
 
           <Button type="submit" className="w-full" disabled={saving}>
             {saving ? "Enregistrement..." : "Valider le check-in"}

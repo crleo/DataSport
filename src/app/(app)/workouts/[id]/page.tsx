@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, Download } from "lucide-react";
+import { ArrowLeft, Download, GitCompareArrows, Sparkles } from "lucide-react";
 import { getWorkoutAnalysisData } from "@/db/queries/workout-detail";
 import { SPORT_LABELS } from "@/lib/schemas/settings";
 import { formatFrDateLabel } from "@/lib/date";
@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SessionDiagnosisCard } from "@/components/workout-analysis/SessionDiagnosisCard";
 import { SessionMetricsGrid } from "@/components/workout-analysis/SessionMetricsGrid";
-import { SessionMultiChart } from "@/components/workout-analysis/SessionMultiChart";
+import { WorkoutInteractiveAnalysis } from "@/components/workout-analysis/WorkoutInteractiveAnalysis";
 import { SessionDurabilityCard } from "@/components/workout-analysis/SessionDurabilityCard";
 import { SessionSplitsTable } from "@/components/workout-analysis/SessionSplitsTable";
 
@@ -50,12 +50,26 @@ export default async function WorkoutAnalysisPage({
           </h1>
         </div>
 
-        <Button asChild variant="outline" size="sm">
-          <a href={`/api/workouts/${workout.id}/export-fit`}>
-            <Download className="h-3.5 w-3.5" />
-            Export .fit
-          </a>
-        </Button>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/workouts/compare?a=${workout.id}`}>
+              <GitCompareArrows className="h-3.5 w-3.5" />
+              Comparer
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link href={`/coach?workoutId=${workout.id}`}>
+              <Sparkles className="h-3.5 w-3.5 text-[#ebe0a8]" />
+              Coach IA
+            </Link>
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <a href={`/api/workouts/${workout.id}/export-fit`}>
+              <Download className="h-3.5 w-3.5" />
+              Export .fit
+            </a>
+          </Button>
+        </div>
       </div>
 
       {/* Primary KPI Strip */}
@@ -121,7 +135,7 @@ export default async function WorkoutAnalysisPage({
 
       <SessionMetricsGrid workout={workout} analytics={analytics} baseline={baseline28d} />
 
-      <SessionMultiChart streams={streams} sport={workout.sport} />
+      <WorkoutInteractiveAnalysis streams={streams} sport={workout.sport} />
 
       <SessionDurabilityCard
         durability={analytics.durability}

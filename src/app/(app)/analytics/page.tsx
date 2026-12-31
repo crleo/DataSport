@@ -22,6 +22,12 @@ import { BikePowerCurveCard } from "@/components/analytics/BikePowerCurveCard";
 import { PowerDistributionCard } from "@/components/analytics/PowerDistributionCard";
 import { PowerHrScatterCard } from "@/components/analytics/PowerHrScatterCard";
 import { FatigueDecayCard } from "@/components/analytics/FatigueDecayCard";
+import { RecoveryOverviewCard } from "@/components/analytics/RecoveryOverviewCard";
+import { HrvRhrTrendCard } from "@/components/analytics/HrvRhrTrendCard";
+import { SleepWeightTrendCard } from "@/components/analytics/SleepWeightTrendCard";
+import { LoadRecoveryScatterCard } from "@/components/analytics/LoadRecoveryScatterCard";
+import { InjuryTimelineCard } from "@/components/analytics/InjuryTimelineCard";
+import { AnnualHeatmapCard } from "@/components/analytics/AnnualHeatmapCard";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +39,9 @@ export default async function AnalyticsPage({
   const params = await searchParams;
   const activeRange = params.range === "180d" ? "180d" : params.range === "28d" ? "28d" : "90d";
   const defaultTab =
-    params.tab === "run" || params.tab === "bike" ? params.tab : "global";
+    params.tab === "run" || params.tab === "bike" || params.tab === "recovery"
+      ? params.tab
+      : "global";
   const data = await getAnalyticsPageData(activeRange);
   const th = data.profileThresholds;
 
@@ -67,6 +75,7 @@ export default async function AnalyticsPage({
       <Tabs defaultValue={defaultTab} className="w-full">
         <TabsList className="flex flex-wrap h-auto">
           <TabsTrigger value="global">Vue globale</TabsTrigger>
+          <TabsTrigger value="recovery">Récupération</TabsTrigger>
           <TabsTrigger value="run">Labo Course ({data.runLab.length})</TabsTrigger>
           <TabsTrigger value="bike">Labo Vélo ({data.bikeLab.length})</TabsTrigger>
         </TabsList>
@@ -110,6 +119,7 @@ export default async function AnalyticsPage({
           </Card>
 
           <WeeklyComparisonCard buckets={data.weeklyVolume} />
+          <AnnualHeatmapCard workouts={data.annualWorkouts} today={data.today} />
           <PmcChart series={data.pmc.series} current={data.pmc.current} today={data.today} />
           <VolumeChart buckets={data.weeklyVolume} />
 
@@ -126,6 +136,18 @@ export default async function AnalyticsPage({
           <div className="grid gap-4 lg:grid-cols-2">
             <DecouplingCard points={data.decoupling} />
             <RedsRadarCard report={data.redsRadar} />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="recovery" className="space-y-4">
+          <RecoveryOverviewCard stats={data.recoveryOverview} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <HrvRhrTrendCard series={data.recoverySeries} />
+            <SleepWeightTrendCard series={data.recoverySeries} />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <LoadRecoveryScatterCard correlation={data.loadRecovery} />
+            <InjuryTimelineCard initialInjuries={data.injuries} />
           </div>
         </TabsContent>
 

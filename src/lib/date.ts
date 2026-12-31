@@ -97,3 +97,65 @@ export function listDateRange(fromIso: string, toIso: string): string[] {
   if (days < 0) return [];
   return Array.from({ length: days + 1 }, (_, i) => addDays(fromIso, i));
 }
+
+const FR_MONTHS_LONG = [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre",
+];
+
+export interface MonthGridInfo {
+  monthKey: string; // YYYY-MM
+  label: string;
+  prevMonth: string;
+  nextMonth: string;
+  startDate: string;
+  endDate: string;
+  weeks: string[][];
+}
+
+/** Builds a Monday-aligned calendar grid (5 or 6 weeks) for a YYYY-MM month. */
+export function getMonthGrid(monthParam?: string): MonthGridInfo {
+  const base =
+    monthParam && /^\d{4}-\d{2}$/.test(monthParam)
+      ? monthParam
+      : todayIso().slice(0, 7);
+  const [year, month] = base.split("-").map(Number);
+  const firstIso = `${year}-${String(month).padStart(2, "0")}-01`;
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const lastIso = `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`;
+
+  const gridStart = startOfIsoWeek(firstIso);
+  const lastWeekMonday = startOfIsoWeek(lastIso);
+  const gridEnd = addDays(lastWeekMonday, 6);
+  const allDays = listDateRange(gridStart, gridEnd);
+
+  const weeks: string[][] = [];
+  for (let i = 0; i < allDays.length; i += 7) {
+    weeks.push(allDays.slice(i, i + 7));
+  }
+
+  const prevDt = new Date(Date.UTC(year, month - 2, 1));
+  const nextDt = new Date(Date.UTC(year, month, 1));
+  const prevMonth = `${prevDt.getUTCFullYear()}-${String(prevDt.getUTCMonth() + 1).padStart(2, "0")}`;
+  const nextMonth = `${nextDt.getUTCFullYear()}-${String(nextDt.getUTCMonth() + 1).padStart(2, "0")}`;
+
+  return {
+    monthKey: base,
+    label: `${FR_MONTHS_LONG[month - 1]} ${year}`,
+    prevMonth,
+    nextMonth,
+    startDate: gridStart,
+    endDate: gridEnd,
+    weeks,
+  };
+}

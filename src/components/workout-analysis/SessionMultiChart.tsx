@@ -36,9 +36,11 @@ const METRIC_META: Record<
 export function SessionMultiChart({
   streams,
   sport,
+  onHoverTimeSec,
 }: {
   streams: WorkoutStreamsData | null;
   sport: SportType;
+  onHoverTimeSec?: (tSec: number | null) => void;
 }) {
   const available = React.useMemo<MetricKey[]>(() => {
     if (!streams || streams.t.length < 2) return [];
@@ -83,6 +85,7 @@ export function SessionMultiChart({
       const cad = sport === "run" ? normalizeRunCadenceSpm(rawCad) : rawCad ?? null;
       const rawPace = streams.pace?.[i];
       rows.push({
+        tSec: streams.t[i],
         min: Math.round((streams.t[i] / 60) * 10) / 10,
         hr: streams.hr?.[i] ?? null,
         pace: rawPace != null && rawPace >= 150 && rawPace <= 660 ? Math.round(rawPace) : null,
@@ -149,7 +152,17 @@ export function SessionMultiChart({
       <CardContent>
         <div className="h-72 w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={data} margin={{ top: 6, right: 6, left: -14, bottom: 0 }}>
+            <ComposedChart
+              data={data}
+              margin={{ top: 6, right: 6, left: -14, bottom: 0 }}
+              onMouseMove={(state) => {
+                if (!onHoverTimeSec) return;
+                const idx = typeof state?.activeTooltipIndex === "number" ? state.activeTooltipIndex : -1;
+                const pt = idx >= 0 ? data[idx] : null;
+                onHoverTimeSec(pt ? pt.tSec : null);
+              }}
+              onMouseLeave={() => onHoverTimeSec?.(null)}
+            >
               <CartesianGrid strokeDasharray="3 3" opacity={0.16} />
               <XAxis dataKey="min" tick={{ fontSize: 10 }} unit="m" />
               {leftMetrics.length > 0 && (

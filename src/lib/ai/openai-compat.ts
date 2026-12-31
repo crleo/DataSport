@@ -75,3 +75,75 @@ export async function callOpenAiCompat(params: {
   }
   return { text: content, modelUsed: params.model };
 }
+
+export async function streamOpenAiCompat(params: {
+  baseUrl: string;
+  apiKey: string | null;
+  model: string;
+  messages: Array<{ role: "system" | "user" | "assistant"; content: string }>;
+  onToken: (delta: string) => void;
+}): Promise<{ text: string; modelUsed: string }> {
+  const endpoint = `${params.baseUrl.replace(/\/+$/, "")}/chat/completions`;
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+  };
+  if (params.apiKey) {
+    headers.Authorization = `Bearer ${params.apiKey}`;
+  }
+
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      model: params.model,
+      messages: params.messages,
+      temperature: 0.4,
+      stream: true,
+    }),
+    signal: AbortSignal.timeout(60_000),
+  });
+
+  if (!res.ok || !res.body) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(
+      `Erreur API OpenAI-compatible (${res.status}) : ${errText.slice(0, 180) || res.statusText}`
+    );
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let fullText = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line.startsWith("data:")) continue;
+      const payload = line.slice(5).trim();
+      if (payload === "[DONE]") continue;
+      try {
+        const parsed = JSON.parse(payload) as {
+          choices?: Array<{ delta?: { content?: string } }>;
+        };
+        const delta = parsed.choices?.[0]?.delta?.content;
+        if (delta) {
+          fullText += delta;
+          params.onToken(delta);
+        }
+      } catch {
+        // ignore partial json chunk
+      }
+    }
+  }
+
+  if (!fullText.trim()) {
+    throw new Error("Réponse vide du fournisseur OpenAI-compatible.");
+  }
+  return { text: fullText.trim(), modelUsed: params.model };
+}

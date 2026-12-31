@@ -15,11 +15,13 @@ import {
   Settings,
   LogOut,
   UserRound,
+  Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
 import { DataSportLogo } from "./DataSportLogo";
 import { MobileNavChrome, isRouteActive } from "./MobileNavChrome";
+import { CommandPalette, openCommandPalette } from "./CommandPalette";
 import { SplashLoader } from "./SplashLoader";
 import { Button } from "@/components/ui/button";
 import { ToastViewport } from "@/components/ui/toast";
@@ -129,6 +131,17 @@ export function AppShell({
           <div className="min-w-0 w-full mx-auto max-w-6xl px-3.5 py-3.5 md:px-6 md:py-5">
             {/* Desktop Top Profile & Coach shortcut bar */}
             <div className="hidden md:flex items-center justify-end gap-2 mb-4">
+              <button
+                type="button"
+                onClick={openCommandPalette}
+                className="tactile inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground hover:text-foreground hover:border-[#c4b5fd]/45 cursor-pointer"
+              >
+                <Search className="h-3.5 w-3.5" />
+                <span>Rechercher…</span>
+                <kbd className="rounded border border-border bg-secondary px-1 text-[10px] font-mono">
+                  ⌘K
+                </kbd>
+              </button>
               <Link
                 href="/coach"
                 prefetch
@@ -170,6 +183,7 @@ export function AppShell({
           </div>
         </main>
 
+        <CommandPalette />
         <ToastViewport />
       </div>
     </MotionProvider>

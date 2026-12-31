@@ -538,3 +538,41 @@ export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActio
     message: `${updatedCount} séance(s) recalculée(s) (calories internes + analyses v${WORKOUT_ANALYTICS_VERSION}).`,
   };
 }
+
+export async function setWorkoutRpeAction(
+  workoutId: string,
+  rpe: number
+): Promise<WorkoutActionResult> {
+  const cleanRpe = Math.round(rpe);
+  if (!Number.isFinite(cleanRpe) || cleanRpe < 1 || cleanRpe > 10) {
+    return { ok: false, message: "RPE invalide (1 à 10)." };
+  }
+
+  const existing = await db
+    .select()
+    .from(workouts)
+    .where(eq(workouts.id, workoutId))
+    .get();
+  if (!existing) {
+    return { ok: false, message: "Séance introuvable." };
+  }
+
+  const dur = existing.durationSec ?? existing.plannedDurationSec ?? 0;
+  const srpe = dur > 0 ? computeSrpe(dur, cleanRpe) : null;
+
+  await db
+    .update(workouts)
+    .set({
+      rpe: cleanRpe,
+      srpe,
+      updatedAt: new Date().toISOString(),
+    })
+    .where(eq(workouts.id, workoutId))
+    .run();
+
+  revalidatePath("/");
+  revalidatePath("/calendar");
+  revalidatePath("/analytics");
+  revalidatePath(`/workouts/${workoutId}`);
+  return { ok: true, message: `RPE ${cleanRpe}/10 enregistré.` };
+}

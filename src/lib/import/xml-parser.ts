@@ -64,6 +64,8 @@ export function parseGpxXml(xml: string, fallbackTitle = "Sortie GPX"): ParsedAc
   const speed: Array<number | null> = [];
   const pace: Array<number | null> = [];
   const elev: Array<number | null> = [];
+  const latArr: Array<number | null> = [];
+  const lonArr: Array<number | null> = [];
   const cadence: Array<number | null> = [];
 
   let firstMs: number | null = null;
@@ -95,6 +97,8 @@ export function parseGpxXml(xml: string, fallbackTitle = "Sortie GPX"): ParsedAc
 
     const alt = pt.ele != null && Number.isFinite(Number(pt.ele)) ? roundTo(Number(pt.ele), 1) : null;
     elev.push(alt);
+    latArr.push(Number.isFinite(lat) && Math.abs(lat) <= 90 ? roundTo(lat, 5) : null);
+    lonArr.push(Number.isFinite(lon) && Math.abs(lon) <= 180 ? roundTo(lon, 5) : null);
 
     const ext = pt.extensions?.TrackPointExtension ?? pt.extensions ?? {};
     const h = Number(ext.hr ?? ext.heartRate);
@@ -114,7 +118,17 @@ export function parseGpxXml(xml: string, fallbackTitle = "Sortie GPX"): ParsedAc
   const validHr = hr.filter((v): v is number => v != null);
   const validPow = power.filter((v): v is number => v != null);
 
-  const streams: WorkoutStreamsData = { t, hr, power, speed, pace, elev, cadence };
+  const hasGps = latArr.some((v) => v != null) && lonArr.some((v) => v != null);
+  const streams: WorkoutStreamsData = {
+    t,
+    hr,
+    power,
+    speed,
+    pace,
+    elev,
+    ...(hasGps ? { lat: latArr, lon: lonArr } : {}),
+    cadence,
+  };
   return {
     sport,
     date: formatIsoDate(startDate),
@@ -155,6 +169,8 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
   const speed: Array<number | null> = [];
   const pace: Array<number | null> = [];
   const elev: Array<number | null> = [];
+  const latArr: Array<number | null> = [];
+  const lonArr: Array<number | null> = [];
   const cadence: Array<number | null> = [];
 
   let firstMs: number | null = null;
@@ -175,6 +191,11 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
 
     const alt = Number(tp.AltitudeMeters);
     elev.push(Number.isFinite(alt) ? roundTo(alt, 1) : null);
+
+    const tcxLat = Number(tp.Position?.LatitudeDegrees);
+    const tcxLon = Number(tp.Position?.LongitudeDegrees);
+    latArr.push(Number.isFinite(tcxLat) && Math.abs(tcxLat) <= 90 ? roundTo(tcxLat, 5) : null);
+    lonArr.push(Number.isFinite(tcxLon) && Math.abs(tcxLon) <= 180 ? roundTo(tcxLon, 5) : null);
 
     const cad = Number(tp.Cadence ?? tp.Extensions?.TPX?.RunCadence);
     cadence.push(Number.isFinite(cad) && cad >= 0 ? cad : null);
@@ -223,6 +244,20 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
         : null,
     avgCadence: null,
     caloriesKcal: lapCal > 0 ? lapCal : null,
-    streams: t.length > 1 ? { t, hr, power, speed, pace, elev, cadence } : null,
+    streams:
+      t.length > 1
+        ? {
+            t,
+            hr,
+            power,
+            speed,
+            pace,
+            elev,
+            ...(latArr.some((v) => v != null) && lonArr.some((v) => v != null)
+              ? { lat: latArr, lon: lonArr }
+              : {}),
+            cadence,
+          }
+        : null,
   };
 }

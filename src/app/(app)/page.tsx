@@ -39,6 +39,7 @@ export default async function HomePage() {
         lastActivity={data.lastActivity}
         lastActivitySparkline={data.lastActivitySparkline}
         templates={data.templates}
+        activeInjuries={data.activeInjuries}
       />
     </div>
   );

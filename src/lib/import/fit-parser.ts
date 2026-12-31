@@ -150,6 +150,8 @@ export function parseFitBuffer(
   const speed: Array<number | null> = [];
   const pace: Array<number | null> = [];
   const elev: Array<number | null> = [];
+  const lat: Array<number | null> = [];
+  const lon: Array<number | null> = [];
   const cadence: Array<number | null> = [];
   const strideLengthM: Array<number | null> = [];
   const verticalOscCm: Array<number | null> = [];
@@ -216,11 +218,21 @@ export function parseFitBuffer(
     const lrBal = normalizeBalancePct(r.leftRightBalance);
     const temp = typeof r.temperature === "number" && r.temperature > -30 && r.temperature < 60 ? r.temperature : null;
 
+    const toDeg = (raw: unknown, maxAbs: number): number | null => {
+      if (typeof raw !== "number" || !Number.isFinite(raw)) return null;
+      const deg = Math.abs(raw) > maxAbs ? (raw * 180) / 2147483648 : raw;
+      return Math.abs(deg) <= maxAbs && deg !== 0 ? roundTo(deg, 5) : null;
+    };
+    const ptLat = toDeg(r.positionLat, 90);
+    const ptLon = toDeg(r.positionLong, 180);
+
     hr.push(h);
     power.push(p);
     speed.push(spd);
     pace.push(pc);
     elev.push(alt);
+    lat.push(ptLat);
+    lon.push(ptLon);
     cadence.push(cad);
     strideLengthM.push(stride);
     verticalOscCm.push(osc);
@@ -369,6 +381,7 @@ export function parseFitBuffer(
           speed,
           pace,
           elev,
+          ...(hasAny(lat) && hasAny(lon) ? { lat, lon } : {}),
           cadence,
           ...(hasAny(strideLengthM) ? { strideLengthM } : {}),
           ...(hasAny(verticalOscCm) ? { verticalOscCm } : {}),

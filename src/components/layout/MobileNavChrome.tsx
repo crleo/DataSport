@@ -11,10 +11,12 @@ import {
   Sparkles,
   Upload,
   UserRound,
+  Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "./ThemeToggle";
 import { DataSportLogo } from "./DataSportLogo";
+import { openCommandPalette } from "./CommandPalette";
 
 const MOBILE_NAV = [
   { href: "/", label: "Accueil", icon: Home },
@@ -67,6 +69,14 @@ export function MobileNavChrome({
             <span className="truncate">DataSport</span>
           </Link>
           <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              onClick={openCommandPalette}
+              className="tactile inline-flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer"
+              aria-label="Rechercher"
+            >
+              <Search className="h-[18px] w-[18px]" />
+            </button>
             {importTrigger ?? (
               <Link
                 href="/?import=1"

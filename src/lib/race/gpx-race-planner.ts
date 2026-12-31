@@ -28,6 +28,8 @@ function haversineM(lat1: number, lon1: number, lat2: number, lon2: number): num
 export interface RaceProfilePoint {
   km: number;
   ele: number;
+  lat?: number;
+  lon?: number;
 }
 
 export interface RaceKmSplit {
@@ -92,8 +94,8 @@ export function buildGpxRacePlan(params: {
     throw new Error("Fichier GPX invalide : au moins 2 points GPS requis.");
   }
 
-  // Extract cumulative distance & elevation series
-  const points: Array<{ distM: number; ele: number }> = [];
+  // Extract cumulative distance, elevation & GPS coordinates
+  const points: Array<{ distM: number; ele: number; lat: number; lon: number }> = [];
   let cumDist = 0;
   let prevLat: number | null = null;
   let prevLon: number | null = null;
@@ -123,7 +125,7 @@ export function buildGpxRacePlan(params: {
       lastEleRef = ele;
     }
 
-    points.push({ distM: cumDist, ele });
+    points.push({ distM: cumDist, ele, lat: roundTo(lat, 5), lon: roundTo(lon, 5) });
     prevLat = lat;
     prevLon = lon;
   }
@@ -131,13 +133,15 @@ export function buildGpxRacePlan(params: {
   const totalDistM = Math.max(100, cumDist);
   const totalKm = totalDistM / 1000;
 
-  // Subsample elevation profile to ~100 chart points
-  const stride = Math.max(1, Math.floor(points.length / 100));
+  // Subsample elevation & GPS profile to ~160 points
+  const stride = Math.max(1, Math.floor(points.length / 160));
   const profilePoints: RaceProfilePoint[] = [];
   for (let i = 0; i < points.length; i += stride) {
     profilePoints.push({
       km: roundTo(points[i].distM / 1000, 2),
       ele: roundTo(points[i].ele, 1),
+      lat: points[i].lat,
+      lon: points[i].lon,
     });
   }
 
