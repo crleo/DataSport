@@ -4,7 +4,12 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import { MapPin } from "lucide-react";
 import type { SportType } from "@/lib/schemas/settings";
-import type { WorkoutStreamsData } from "@/lib/schemas/workout";
+import type {
+  WorkoutDurabilityData,
+  WorkoutLapData,
+  WorkoutStreamsData,
+} from "@/lib/schemas/workout";
+import type { AutoIntervalResult } from "@/lib/physiology/laps";
 import {
   buildColoredSegments,
   extractGpsRoutePoints,
@@ -13,6 +18,8 @@ import {
 } from "@/lib/import/gps-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SessionMultiChart } from "./SessionMultiChart";
+import { SessionDurabilityCard } from "./SessionDurabilityCard";
+import { SessionSplitsTable } from "./SessionSplitsTable";
 
 const LeafletRouteCanvas = dynamic(
   () => import("@/components/maps/LeafletRouteCanvas"),
@@ -36,12 +43,22 @@ const COLOR_LABELS: Record<RouteColorMetric, string> = {
 export function WorkoutInteractiveAnalysis({
   streams,
   sport,
+  durability,
+  decouplingPct,
+  watchLaps,
+  autoSplits,
+  autoIntervals,
 }: {
   streams: WorkoutStreamsData | null;
   sport: SportType;
+  durability?: WorkoutDurabilityData;
+  decouplingPct: number | null;
+  watchLaps: WorkoutLapData[];
+  autoSplits: WorkoutLapData[];
+  autoIntervals: AutoIntervalResult;
 }) {
   const routePoints = React.useMemo(
-    () => extractGpsRoutePoints(streams, 320),
+    () => extractGpsRoutePoints(streams, 420),
     [streams]
   );
 
@@ -60,16 +77,14 @@ export function WorkoutInteractiveAnalysis({
     () => availableMetrics[0] ?? "grade"
   );
   const [hoverTimeSec, setHoverTimeSec] = React.useState<number | null>(null);
+  const [zoomRange, setZoomRange] = React.useState<{ startSec: number; endSec: number } | null>(null);
+  const [zoomLabel, setZoomLabel] = React.useState<string | null>(null);
 
   const segments = React.useMemo(
     () => buildColoredSegments(routePoints, colorMetric),
     [routePoints, colorMetric]
   );
-
-  const kmMarkers = React.useMemo(
-    () => extractKmMarkers(routePoints),
-    [routePoints]
-  );
+  const kmMarkers = React.useMemo(() => extractKmMarkers(routePoints), [routePoints]);
 
   const hoveredCoord = React.useMemo<[number, number] | null>(() => {
     if (hoverTimeSec == null || routePoints.length === 0) return null;
@@ -84,6 +99,14 @@ export function WorkoutInteractiveAnalysis({
     }
     return [best.lat, best.lon];
   }, [hoverTimeSec, routePoints]);
+
+  const highlightCoords = React.useMemo<Array<[number, number]> | null>(() => {
+    if (!zoomRange || routePoints.length < 2) return null;
+    const pts = routePoints
+      .filter((p) => p.tSec >= zoomRange.startSec && p.tSec <= zoomRange.endSec)
+      .map((p): [number, number] => [p.lat, p.lon]);
+    return pts.length >= 2 ? pts : null;
+  }, [zoomRange, routePoints]);
 
   return (
     <div className="space-y-4">
@@ -131,9 +154,10 @@ export function WorkoutInteractiveAnalysis({
               ]}
               kmMarkers={kmMarkers}
               hoveredCoord={hoveredCoord}
+              highlightCoords={highlightCoords}
             />
             <p className="text-[10.5px] text-muted-foreground">
-              Survole le graphique ci-dessous pour déplacer le curseur sur le parcours.
+              Survole le graphique pour déplacer le curseur, ou clique un lap ci-dessous pour surligner le segment.
             </p>
           </CardContent>
         </Card>
@@ -142,7 +166,37 @@ export function WorkoutInteractiveAnalysis({
       <SessionMultiChart
         streams={streams}
         sport={sport}
+        zoomRange={zoomRange}
+        zoomLabel={zoomLabel}
+        onChangeZoom={(r) => {
+          setZoomRange(r);
+          setZoomLabel(r ? "Zoom graphique" : null);
+        }}
         onHoverTimeSec={routePoints.length >= 2 ? setHoverTimeSec : undefined}
+      />
+
+      <SessionDurabilityCard
+        durability={durability}
+        decouplingPct={decouplingPct}
+        sport={sport}
+      />
+
+      <SessionSplitsTable
+        watchLaps={watchLaps}
+        autoSplits={autoSplits}
+        autoIntervals={autoIntervals}
+        streams={streams}
+        sport={sport}
+        selectedRange={zoomRange}
+        onSelectRange={(sel) => {
+          if (!sel) {
+            setZoomRange(null);
+            setZoomLabel(null);
+          } else {
+            setZoomRange({ startSec: sel.startSec, endSec: sel.endSec });
+            setZoomLabel(sel.label);
+          }
+        }}
       />
     </div>
   );

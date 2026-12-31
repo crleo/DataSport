@@ -13,6 +13,7 @@ export default function LeafletRouteCanvas({
   endCoord,
   kmMarkers = [],
   hoveredCoord = null,
+  highlightCoords = null,
   className = "h-72 w-full rounded-xl overflow-hidden",
 }: {
   segments: RouteSegment[];
@@ -20,12 +21,14 @@ export default function LeafletRouteCanvas({
   endCoord: [number, number];
   kmMarkers?: Array<{ km: number; lat: number; lon: number }>;
   hoveredCoord?: [number, number] | null;
+  highlightCoords?: Array<[number, number]> | null;
   className?: string;
 }) {
   const containerRef = React.useRef<HTMLDivElement>(null);
   const mapRef = React.useRef<L.Map | null>(null);
   const tileRef = React.useRef<L.TileLayer | null>(null);
   const routeLayerRef = React.useRef<L.LayerGroup | null>(null);
+  const highlightLayerRef = React.useRef<L.LayerGroup | null>(null);
   const hoverMarkerRef = React.useRef<L.CircleMarker | null>(null);
 
   const [isDark, setIsDark] = React.useState(true);
@@ -52,12 +55,14 @@ export default function LeafletRouteCanvas({
     });
     mapRef.current = map;
     routeLayerRef.current = L.layerGroup().addTo(map);
+    highlightLayerRef.current = L.layerGroup().addTo(map);
 
     return () => {
       map.remove();
       mapRef.current = null;
       tileRef.current = null;
       routeLayerRef.current = null;
+      highlightLayerRef.current = null;
       hoverMarkerRef.current = null;
     };
   }, []);
@@ -135,6 +140,33 @@ export default function LeafletRouteCanvas({
       map.fitBounds(bounds, { padding: [24, 24], maxZoom: 16 });
     }
   }, [segments, startCoord, endCoord, kmMarkers]);
+
+  // Draw highlighted lap/zoom segment
+  React.useEffect(() => {
+    const map = mapRef.current;
+    const hGroup = highlightLayerRef.current;
+    if (!map || !hGroup) return;
+    hGroup.clearLayers();
+    if (!highlightCoords || highlightCoords.length < 2) return;
+
+    L.polyline(highlightCoords, {
+      color: "#ffffff",
+      weight: 8,
+      opacity: 0.45,
+      lineCap: "round",
+    }).addTo(hGroup);
+    L.polyline(highlightCoords, {
+      color: "#c4b5fd",
+      weight: 4.5,
+      opacity: 1,
+      lineCap: "round",
+    }).addTo(hGroup);
+
+    const b = L.latLngBounds(highlightCoords);
+    if (b.isValid()) {
+      map.fitBounds(b, { padding: [36, 36], maxZoom: 16 });
+    }
+  }, [highlightCoords]);
 
   // Sync live hover cursor from linked chart
   React.useEffect(() => {

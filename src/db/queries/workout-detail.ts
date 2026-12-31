@@ -6,11 +6,15 @@ import type { WorkoutAnalyticsData, WorkoutStreamsData } from "@/lib/schemas/wor
 import { getOrCreateProfile, getThresholdHistory } from "./settings";
 import { resolveThresholdsAtDate } from "@/lib/physiology/zones";
 import {
+  computeNgpSecKm,
+  computeNormalizedPower,
   computeWorkoutAnalytics,
+  resolveWorkoutTss,
   WORKOUT_ANALYTICS_VERSION,
 } from "@/lib/physiology/metrics";
 import { computeInternalWorkoutEnergy } from "@/lib/nutrition/dej-engine";
 import { computeAutoSplits, deriveStrideStreamM } from "@/lib/physiology/biomechanics";
+import { detectAutoIntervals } from "@/lib/physiology/laps";
 import {
   buildSessionDiagnosis,
   computeSameSportBaseline28d,
@@ -58,27 +62,59 @@ export async function getWorkoutAnalysisData(workoutId: string) {
     }
   }
 
+  const thresholds = resolveThresholdsAtDate(workout.date, history, profile);
+  const resolvedNgp =
+    workout.sport === "run" && streams?.speed
+      ? computeNgpSecKm(streams.speed, streams.elev, streams.t) ?? workout.ngpSecKm
+      : workout.ngpSecKm;
+  const resolvedNp =
+    workout.sport === "bike" && streams?.power
+      ? computeNormalizedPower(streams.power, streams.t) ?? workout.normalizedPowerW
+      : workout.normalizedPowerW;
+
   let analytics: WorkoutAnalyticsData | null = parseWorkoutAnalytics(workout.analyticsJson);
   if (
     !analytics ||
     analytics.version < WORKOUT_ANALYTICS_VERSION ||
     !analytics.biomechanics
   ) {
-    const thresholds = resolveThresholdsAtDate(workout.date, history, profile);
     analytics = computeWorkoutAnalytics({
       sport: workout.sport,
       durationSec: workout.durationSec ?? workout.plannedDurationSec ?? 0,
       distanceM: workout.distanceM,
       avgHr: workout.avgHr,
       avgPaceSecKm: workout.avgPaceSecKm,
-      ngpSecKm: workout.ngpSecKm,
+      ngpSecKm: resolvedNgp,
       avgPowerW: workout.avgPowerW,
-      normalizedPowerW: workout.normalizedPowerW,
+      normalizedPowerW: resolvedNp,
       avgCadence: workout.avgCadence,
       weightKg: profile.weightKg,
       streams,
       thresholds,
     });
+  }
+
+  if (!analytics.tssCandidates) {
+    const tssRes = resolveWorkoutTss({
+      sport: workout.sport,
+      durationSec: workout.durationSec ?? workout.plannedDurationSec ?? 0,
+      movingDurationSec: workout.movingDurationSec,
+      distanceM: workout.distanceM,
+      avgHr: workout.avgHr,
+      avgPaceSecKm: workout.avgPaceSecKm,
+      ngpSecKm: resolvedNgp,
+      avgPowerW: workout.avgPowerW,
+      normalizedPowerW: resolvedNp,
+      streams,
+      thresholds,
+      preferredSource: analytics.tssSourceLocked ? analytics.tssSource : null,
+      manualTss: analytics.tssSource === "manual" ? workout.tss : null,
+    });
+    analytics = {
+      ...analytics,
+      tssSource: analytics.tssSource ?? tssRes.source ?? undefined,
+      tssCandidates: tssRes.candidates,
+    };
   }
 
   if (!analytics.energy) {
@@ -111,6 +147,7 @@ export async function getWorkoutAnalysisData(workoutId: string) {
   }
 
   const autoSplits = computeAutoSplits(enrichedStreams, workout.sport);
+  const autoIntervals = detectAutoIntervals(enrichedStreams, workout.sport, thresholds);
   const watchLaps = enrichedStreams?.laps ?? [];
   const baseline28d = computeSameSportBaseline28d(workout, recentPeers, profile.weightKg);
   const diagnosis = buildSessionDiagnosis(workout, analytics, baseline28d);
@@ -120,8 +157,10 @@ export async function getWorkoutAnalysisData(workoutId: string) {
     analytics,
     streams: enrichedStreams,
     autoSplits,
+    autoIntervals,
     watchLaps,
     baseline28d,
     diagnosis,
+    thresholds,
   };
 }

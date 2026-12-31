@@ -1,9 +1,11 @@
 import type {
   LeafWorkoutStep,
   StrengthSet,
+  TssSource,
   WorkoutAnalyticsData,
   WorkoutStep,
   WorkoutStreamsData,
+  WorkoutTssCandidates,
   ZoneKey,
 } from "@/lib/schemas/workout";
 import type { SportType } from "@/lib/schemas/settings";
@@ -21,7 +23,7 @@ import {
 } from "@/lib/physiology/biomechanics";
 import { computeWorkoutCurves } from "@/lib/physiology/curves";
 
-export const WORKOUT_ANALYTICS_VERSION = 5;
+export const WORKOUT_ANALYTICS_VERSION = 6;
 
 /** Computes Coggan Normalized Power (30s rolling mean ^ 4 -> mean -> 4th root). */
 export function computeNormalizedPower(
@@ -74,34 +76,304 @@ export function minettiGradeMultiplier(grade: number): number {
   return clamp(cost / 3.6, 0.65, 3.2);
 }
 
-/** Computes Normalized Graded Pace (sec/km) from speed (m/s) and elevation (m) streams. */
+/**
+ * Computes Grade Adjusted Pace (GAP) & equivalent flat speed stream with smoothed
+ * elevation grade (~10s/40m window) to suppress 1s GPS/barometer jitter.
+ */
+export function computeGapStream(
+  speed: Array<number | null>,
+  elev?: Array<number | null>,
+  t?: number[]
+): { gapSecKm: Array<number | null>; gapSpeed: Array<number | null> } {
+  const n = speed.length;
+  const gapSpeed: Array<number | null> = new Array(n).fill(null);
+  const gapSecKm: Array<number | null> = new Array(n).fill(null);
+  if (n === 0) return { gapSecKm, gapSpeed };
+
+  // Build cumulative distance array for clean smoothed grade window
+  const cumDist = new Float64Array(n);
+  for (let i = 1; i < n; i++) {
+    const dt = t && t[i] != null && t[i - 1] != null ? clamp(t[i] - t[i - 1], 0, 15) : 1;
+    const v = speed[i] ?? speed[i - 1] ?? 0;
+    cumDist[i] = cumDist[i - 1] + (typeof v === "number" && v > 0 && v < 12 ? v * dt : 0);
+  }
+
+  let left = 0;
+  for (let i = 0; i < n; i++) {
+    const v = speed[i];
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0.8 || v > 9.5) continue;
+    let mult = 1;
+    if (elev && elev[i] != null) {
+      // Advance left pointer to maintain ~45m / ~12s grade smoothing window
+      while (left < i - 1 && cumDist[i] - cumDist[left + 1] >= 45) {
+        left += 1;
+      }
+      const dDist = cumDist[i] - cumDist[left];
+      const refEle = elev[left];
+      if (dDist >= 12 && refEle != null) {
+        const grade = (elev[i]! - refEle) / dDist;
+        mult = minettiGradeMultiplier(grade);
+      } else if (i > 0 && elev[i - 1] != null) {
+        const dt = t && t[i] != null && t[i - 1] != null ? Math.max(1, t[i] - t[i - 1]) : 1;
+        const dist = v * dt;
+        if (dist > 1) {
+          mult = minettiGradeMultiplier((elev[i]! - elev[i - 1]!) / dist);
+        }
+      }
+    }
+    const eqSpeed = v * mult;
+    gapSpeed[i] = roundTo(eqSpeed, 3);
+    gapSecKm[i] = eqSpeed > 0.5 ? roundTo(1000 / eqSpeed, 1) : null;
+  }
+  return { gapSecKm, gapSpeed };
+}
+
+/**
+ * Computes Normalized Graded Pace (sec/km) using 30s rolling mean on smoothed
+ * Minetti graded speed, then 4th-power average (true Coggan/TrainingPeaks NGP).
+ */
 export function computeNgpSecKm(
   speed: Array<number | null>,
   elev?: Array<number | null>,
   t?: number[]
 ): number | null {
-  const gradedSpeeds: number[] = [];
-  for (let i = 0; i < speed.length; i++) {
-    const v = speed[i];
-    if (typeof v !== "number" || v < 0.8 || v > 9.5) continue;
-    let mult = 1;
-    if (elev && i > 0 && elev[i] != null && elev[i - 1] != null) {
-      const dt = t && t[i] != null && t[i - 1] != null ? Math.max(1, t[i] - t[i - 1]) : 1;
-      const dist = v * dt;
-      if (dist > 1) {
-        const grade = (elev[i]! - elev[i - 1]!) / dist;
-        mult = minettiGradeMultiplier(grade);
+  const { gapSpeed } = computeGapStream(speed, elev, t);
+  const validPairs: Array<{ sec: number; spd: number }> = [];
+  for (let i = 0; i < gapSpeed.length; i++) {
+    const s = gapSpeed[i];
+    if (typeof s === "number" && Number.isFinite(s) && s > 0.5) {
+      validPairs.push({ sec: t?.[i] ?? i, spd: s });
+    }
+  }
+  if (validPairs.length === 0) return null;
+
+  // 30-second rolling average before 4th-power weighting when span >= 30s
+  const totalSpan = validPairs[validPairs.length - 1].sec - validPairs[0].sec;
+  if (validPairs.length >= 30 && totalSpan >= 30) {
+    let left = 0;
+    let rollingSum = 0;
+    let sumPow4 = 0;
+    let count = 0;
+
+    for (let right = 0; right < validPairs.length; right++) {
+      rollingSum += validPairs[right].spd;
+      while (left < right && validPairs[right].sec - validPairs[left].sec > 30) {
+        rollingSum -= validPairs[left].spd;
+        left += 1;
+      }
+      if (validPairs[right].sec - validPairs[0].sec >= 25) {
+        const avg30 = rollingSum / (right - left + 1);
+        sumPow4 += avg30 ** 4;
+        count += 1;
       }
     }
-    gradedSpeeds.push(v * mult);
+    if (count > 0) {
+      const ngSpeed = (sumPow4 / count) ** 0.25;
+      return ngSpeed > 0 ? roundTo(1000 / ngSpeed, 1) : null;
+    }
   }
-  if (gradedSpeeds.length === 0) return null;
-  // 4th-power weighting similar to NP/NGP for variable pacing
+
   const meanPow4 =
-    gradedSpeeds.reduce((acc, s) => acc + s ** 4, 0) / gradedSpeeds.length;
+    validPairs.reduce((acc, p) => acc + p.spd ** 4, 0) / validPairs.length;
   const ngSpeed = meanPow4 ** 0.25;
   if (ngSpeed <= 0) return null;
   return roundTo(1000 / ngSpeed, 1);
+}
+
+/** Resolves active moving duration (excluding long stops) for accurate TSS computation. */
+export function resolveActiveDurationSec(params: {
+  durationSec: number;
+  movingDurationSec?: number | null;
+  streams?: WorkoutStreamsData | null;
+  sport: SportType;
+}): number {
+  const { durationSec, movingDurationSec, streams, sport } = params;
+  if (
+    typeof movingDurationSec === "number" &&
+    movingDurationSec > 30 &&
+    movingDurationSec <= durationSec
+  ) {
+    return Math.round(movingDurationSec);
+  }
+  if (streams && streams.t.length >= 10 && (streams.speed || streams.power)) {
+    let active = 0;
+    for (let i = 1; i < streams.t.length; i++) {
+      const dt = clamp(streams.t[i] - streams.t[i - 1], 0, 15);
+      const spd = streams.speed?.[i] ?? 0;
+      const pwr = streams.power?.[i] ?? 0;
+      const moving =
+        sport === "bike"
+          ? pwr > 15 || spd > 0.8
+          : sport === "run"
+            ? spd > 0.5
+            : true;
+      if (moving) active += dt;
+    }
+    if (active >= 30) return Math.round(Math.min(durationSec, active));
+  }
+  return Math.max(0, Math.round(durationSec));
+}
+
+/** Computes Swim TSS (sTSS) using TrainingPeaks cubic drag model vs CSS (sec/100m). */
+export function computeSwimTss(
+  durationSec: number,
+  paceSec100m: number,
+  cssSec100m: number
+): { tss: number; intensityFactor: number } {
+  if (durationSec <= 0 || paceSec100m <= 0 || cssSec100m <= 0) {
+    return { tss: 0, intensityFactor: 0 };
+  }
+  const intensityFactor = clamp(cssSec100m / paceSec100m, 0.4, 1.35);
+  const tss = (durationSec / 3600) * intensityFactor ** 3 * 100;
+  return { tss: roundTo(tss, 1), intensityFactor: roundTo(intensityFactor, 3) };
+}
+
+/**
+ * Integrates hrTSS second-by-second from HR stream (far more accurate for intervals
+ * than flat average HR), falling back to average HR when no stream exists.
+ */
+export function computeStreamHrTss(params: {
+  streams?: WorkoutStreamsData | null;
+  activeDurationSec: number;
+  avgHr?: number | null;
+  lt2Hr: number;
+}): { tss: number; intensityFactor: number } | null {
+  const { streams, activeDurationSec, avgHr, lt2Hr } = params;
+  if (lt2Hr <= 0) return null;
+
+  if (streams?.hr && streams.t.length >= 10) {
+    let tssSum = 0;
+    let totalSec = 0;
+    let ifSqSum = 0;
+    for (let i = 1; i < streams.t.length; i++) {
+      const hr = streams.hr[i];
+      if (typeof hr !== "number" || hr < 50) continue;
+      const dt = clamp(streams.t[i] - streams.t[i - 1], 0, 15);
+      if (dt <= 0) continue;
+      const instIf = clamp(hr / lt2Hr, 0.3, 1.25);
+      tssSum += (dt / 3600) * instIf * instIf * 100;
+      ifSqSum += instIf * instIf * dt;
+      totalSec += dt;
+    }
+    if (totalSec >= 30) {
+      const effIf = Math.sqrt(ifSqSum / totalSec);
+      return { tss: roundTo(tssSum, 1), intensityFactor: roundTo(effIf, 3) };
+    }
+  }
+
+  if (avgHr && avgHr > 40 && activeDurationSec > 0) {
+    return computeHrTss(activeDurationSec, avgHr, lt2Hr);
+  }
+  return null;
+}
+
+/** Computes all valid TSS candidates for a workout and selects the primary or user-locked source. */
+export function resolveWorkoutTss(params: {
+  sport: SportType;
+  durationSec: number;
+  movingDurationSec?: number | null;
+  distanceM?: number | null;
+  avgHr?: number | null;
+  avgPaceSecKm?: number | null;
+  ngpSecKm?: number | null;
+  avgPowerW?: number | null;
+  normalizedPowerW?: number | null;
+  streams?: WorkoutStreamsData | null;
+  thresholds: ThresholdSnapshot;
+  preferredSource?: TssSource | null;
+  manualTss?: number | null;
+}): {
+  tss: number | null;
+  intensityFactor: number | null;
+  source: TssSource | null;
+  candidates: WorkoutTssCandidates;
+} {
+  const {
+    sport,
+    durationSec,
+    movingDurationSec,
+    distanceM,
+    avgHr,
+    avgPaceSecKm,
+    ngpSecKm,
+    avgPowerW,
+    normalizedPowerW,
+    streams,
+    thresholds,
+    preferredSource,
+    manualTss,
+  } = params;
+
+  const activeSec = resolveActiveDurationSec({
+    durationSec,
+    movingDurationSec,
+    streams,
+    sport,
+  });
+
+  const candidates: WorkoutTssCandidates = {};
+
+  if (sport === "bike" && (normalizedPowerW ?? avgPowerW) && activeSec > 0) {
+    candidates.power = computeBikeTss(
+      activeSec,
+      (normalizedPowerW ?? avgPowerW)!,
+      thresholds.bikeLt2Watts
+    );
+  }
+
+  if (sport === "run" && (ngpSecKm ?? avgPaceSecKm) && activeSec > 0) {
+    candidates.pace = computeRunTss(
+      activeSec,
+      (ngpSecKm ?? avgPaceSecKm)!,
+      thresholds.runLt2PaceSec
+    );
+  }
+
+  if (sport === "swim" && distanceM && distanceM >= 100 && activeSec > 0) {
+    const pace100m = (activeSec / distanceM) * 100;
+    candidates.swim = computeSwimTss(activeSec, pace100m, thresholds.swimCssSec100m);
+  }
+
+  const lt2Hr = sport === "bike" ? thresholds.bikeLt2Hr : thresholds.runLt2Hr;
+  const hrRes = computeStreamHrTss({
+    streams,
+    activeDurationSec: activeSec,
+    avgHr,
+    lt2Hr,
+  });
+  if (hrRes) candidates.hr = hrRes;
+
+  // Respect user-locked source when valid
+  if (preferredSource === "manual" && manualTss != null) {
+    return { tss: roundTo(manualTss, 1), intensityFactor: null, source: "manual", candidates };
+  }
+  if (preferredSource && preferredSource !== "manual" && candidates[preferredSource]) {
+    const picked = candidates[preferredSource]!;
+    return {
+      tss: picked.tss,
+      intensityFactor: picked.intensityFactor,
+      source: preferredSource,
+      candidates,
+    };
+  }
+
+  // Default hierarchy: power (bike) -> pace/NGP (run) -> swim CSS (swim) -> hrTSS
+  const order: Array<Exclude<TssSource, "manual">> =
+    sport === "bike"
+      ? ["power", "hr"]
+      : sport === "run"
+        ? ["pace", "hr"]
+        : sport === "swim"
+          ? ["swim", "hr"]
+          : ["hr"];
+
+  for (const key of order) {
+    const c = candidates[key];
+    if (c) {
+      return { tss: c.tss, intensityFactor: c.intensityFactor, source: key, candidates };
+    }
+  }
+  return { tss: null, intensityFactor: null, source: null, candidates };
 }
 
 export function computeBikeTss(

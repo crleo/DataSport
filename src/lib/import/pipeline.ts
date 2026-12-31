@@ -5,13 +5,11 @@ import { workouts, workoutStreams } from "@/db/schema";
 import { getOrCreateProfile, getThresholdHistory } from "@/db/queries/settings";
 import { resolveThresholdsAtDate } from "@/lib/physiology/zones";
 import {
-  computeBikeTss,
-  computeHrTss,
   computeNgpSecKm,
   computeNormalizedPower,
-  computeRunTss,
   computeTrimp,
   computeWorkoutAnalytics,
+  resolveWorkoutTss,
   WORKOUT_ANALYTICS_VERSION,
 } from "@/lib/physiology/metrics";
 import { computeInternalWorkoutEnergy } from "@/lib/nutrition/dej-engine";
@@ -137,6 +135,22 @@ export async function ingestParsedActivity(
     ? Math.round(internalEnergy.netKcal)
     : activity.caloriesKcal;
 
+  const tssResolved = resolveWorkoutTss({
+    sport: activity.sport,
+    durationSec: activity.durationSec,
+    movingDurationSec: activity.movingDurationSec,
+    distanceM: activity.distanceM,
+    avgHr: activity.avgHr,
+    avgPaceSecKm,
+    ngpSecKm,
+    avgPowerW: activity.avgPowerW,
+    normalizedPowerW: npW,
+    streams: activity.streams,
+    thresholds,
+  });
+  analytics.tssSource = tssResolved.source ?? undefined;
+  analytics.tssCandidates = tssResolved.candidates;
+
   // If duplicate exists: allow enriching it when re-importing a .fit with biomechanics/v3 upgrade
   if (existingDup) {
     const canEnrich =
@@ -160,6 +174,8 @@ export async function ingestParsedActivity(
         normalizedPowerW: npW ?? existingDup.normalizedPowerW,
         ngpSecKm: ngpSecKm ?? existingDup.ngpSecKm,
         avgPaceSecKm: avgPaceSecKm ?? existingDup.avgPaceSecKm,
+        tss: tssResolved.tss ?? existingDup.tss,
+        intensityFactor: tssResolved.intensityFactor ?? existingDup.intensityFactor,
         caloriesKcal: resolvedCaloriesKcal ?? existingDup.caloriesKcal,
         analyticsVersion: WORKOUT_ANALYTICS_VERSION,
         analyticsJson: JSON.stringify(analytics),
@@ -194,31 +210,8 @@ export async function ingestParsedActivity(
     };
   }
 
-  let tss: number | null = null;
-  let intensityFactor: number | null = null;
-  if (activity.sport === "bike" && (npW ?? activity.avgPowerW)) {
-    const r = computeBikeTss(
-      activity.durationSec,
-      (npW ?? activity.avgPowerW)!,
-      thresholds.bikeLt2Watts
-    );
-    tss = r.tss;
-    intensityFactor = r.intensityFactor;
-  } else if (activity.sport === "run" && (ngpSecKm ?? avgPaceSecKm)) {
-    const r = computeRunTss(
-      activity.durationSec,
-      (ngpSecKm ?? avgPaceSecKm)!,
-      thresholds.runLt2PaceSec
-    );
-    tss = r.tss;
-    intensityFactor = r.intensityFactor;
-  } else if (activity.avgHr) {
-    const lt2 =
-      activity.sport === "bike" ? thresholds.bikeLt2Hr : thresholds.runLt2Hr;
-    const r = computeHrTss(activity.durationSec, activity.avgHr, lt2);
-    tss = r.tss;
-    intensityFactor = r.intensityFactor;
-  }
+  const tss = tssResolved.tss;
+  const intensityFactor = tssResolved.intensityFactor;
 
   const trimp = activity.avgHr
     ? computeTrimp(

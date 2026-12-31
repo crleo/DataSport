@@ -248,6 +248,18 @@ export const workoutEnergySchema = z.object({
 
 export type WorkoutEnergyData = z.infer<typeof workoutEnergySchema>;
 
+export const tssSourceValues = ["power", "pace", "swim", "hr", "manual"] as const;
+export type TssSource = (typeof tssSourceValues)[number];
+
+export const workoutTssCandidatesSchema = z.object({
+  power: z.object({ tss: z.number(), intensityFactor: z.number() }).optional(),
+  pace: z.object({ tss: z.number(), intensityFactor: z.number() }).optional(),
+  swim: z.object({ tss: z.number(), intensityFactor: z.number() }).optional(),
+  hr: z.object({ tss: z.number(), intensityFactor: z.number() }).optional(),
+});
+
+export type WorkoutTssCandidates = z.infer<typeof workoutTssCandidatesSchema>;
+
 export const workoutAnalyticsSchema = z.object({
   version: z.number().int(),
   zoneSec: z.object({
@@ -257,6 +269,9 @@ export const workoutAnalyticsSchema = z.object({
   }),
   zoneSource: z.enum(["power", "pace", "hr", "structure", "none"]),
   dominantZone: z.enum(ZONE_VALUES).optional(),
+  tssSource: z.enum(tssSourceValues).optional(),
+  tssSourceLocked: z.boolean().optional(),
+  tssCandidates: workoutTssCandidatesSchema.optional(),
   decouplingPct: z.number().nullable(),
   efficiencyFactor: z.number().nullable(),
   mechanicalTonnageKg: z.number().nonnegative(),

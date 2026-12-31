@@ -1,9 +1,10 @@
 import { eq, gte } from "drizzle-orm";
 import { db } from "@/db";
-import { oauthTokens, workouts } from "@/db/schema";
+import { oauthTokens, workouts, workoutStreams } from "@/db/schema";
 import { addDays, todayIso } from "@/lib/date";
 import { roundTo } from "@/lib/utils";
-import type { WorkoutStreamsData } from "@/lib/schemas/workout";
+import type { WorkoutLapData, WorkoutStreamsData } from "@/lib/schemas/workout";
+import { normalizeRunCadenceSpm } from "@/lib/physiology/biomechanics";
 import { mapRawSport, type ParsedActivity } from "./types";
 import { ingestParsedActivity, type ImportOutcome } from "./pipeline";
 
@@ -198,6 +199,55 @@ async function fetchStravaStreams(
   };
 }
 
+interface StravaRawLap {
+  lap_index?: number;
+  elapsed_time?: number;
+  moving_time?: number;
+  distance?: number;
+  average_heartrate?: number;
+  max_heartrate?: number;
+  average_watts?: number;
+  device_watts?: boolean;
+  average_cadence?: number;
+  total_elevation_gain?: number;
+}
+
+function mapStravaLaps(rawLaps: unknown, sport: ParsedActivity["sport"], hasRealPower: boolean): WorkoutLapData[] {
+  if (!Array.isArray(rawLaps) || rawLaps.length === 0) return [];
+  let cursorSec = 0;
+  return (rawLaps as StravaRawLap[])
+    .map((lap, idx) => {
+      const dur = Math.round(Number(lap.moving_time || lap.elapsed_time || 0));
+      const elapsed = Math.round(Number(lap.elapsed_time || lap.moving_time || 0));
+      const dist = Number(lap.distance) > 0 ? roundTo(Number(lap.distance), 1) : null;
+      const startSec = cursorSec;
+      cursorSec += Math.max(0, elapsed);
+      const rawCad = Number(lap.average_cadence) > 0 ? Number(lap.average_cadence) : null;
+      const avgCad = sport === "run" ? normalizeRunCadenceSpm(rawCad) : rawCad != null ? roundTo(rawCad, 1) : null;
+      return {
+        index: Number(lap.lap_index) > 0 ? Number(lap.lap_index) : idx + 1,
+        startSec,
+        durationSec: dur,
+        distanceM: dist,
+        avgHr: Number(lap.average_heartrate) > 0 ? roundTo(Number(lap.average_heartrate), 0) : null,
+        maxHr: Number(lap.max_heartrate) > 0 ? roundTo(Number(lap.max_heartrate), 0) : null,
+        avgPaceSecKm: dist && dist > 30 && dur > 0 ? roundTo((dur / dist) * 1000, 1) : null,
+        avgPowerW:
+          (hasRealPower || lap.device_watts) && Number(lap.average_watts) > 0
+            ? Math.round(Number(lap.average_watts))
+            : null,
+        avgCadence: avgCad,
+        avgStrideLengthM: null,
+        avgVerticalOscCm: null,
+        avgVerticalRatioPct: null,
+        avgGctMs: null,
+        elevationGainM:
+          Number(lap.total_elevation_gain) > 0 ? Math.round(Number(lap.total_elevation_gain)) : null,
+      };
+    })
+    .filter((l) => l.durationSec > 0);
+}
+
 export async function importStravaActivityById(
   activityId: string,
   accessTokenOverride?: string
@@ -212,18 +262,23 @@ export async function importStravaActivityById(
     return { ok: false, status: "error", message: msg, error: msg };
   }
   const a = await res.json();
+  const sport = mapRawSport(a.sport_type ?? a.type);
   const hasRealPower = a.device_watts === true;
   const rawStreams = await fetchStravaStreams(activityId, accessToken);
+  const stravaLaps = mapStravaLaps(a.laps, sport, hasRealPower);
   // Ignore Strava estimated power streams when no physical power meter was present
-  const streams =
-    rawStreams && !hasRealPower
-      ? { ...rawStreams, power: undefined }
-      : rawStreams;
+  const streams = rawStreams
+    ? {
+        ...rawStreams,
+        power: hasRealPower ? rawStreams.power : undefined,
+        ...(stravaLaps.length > 0 ? { laps: stravaLaps } : {}),
+      }
+    : null;
 
   const startLocal = String(a.start_date_local ?? a.start_date ?? new Date().toISOString());
   const date = startLocal.slice(0, 10);
   const parsed: ParsedActivity = {
-    sport: mapRawSport(a.sport_type ?? a.type),
+    sport,
     date,
     startedAt: a.start_date ? String(a.start_date) : null,
     title: String(a.name ?? "Activité Strava"),
@@ -249,6 +304,95 @@ export async function importStravaActivityById(
     source: "strava",
     externalId: `strava:${activityId}`,
   });
+}
+
+/**
+ * Re-fetches Strava laps + GPS/telemetry streams for an already imported Strava workout
+ * so older sessions gain watch laps and GPS map coordinates in 1 click.
+ */
+export async function refreshStravaWorkoutStreams(workoutId: string): Promise<{
+  ok: boolean;
+  message: string;
+  lapsCount?: number;
+  hasGps?: boolean;
+}> {
+  const existing = await db
+    .select()
+    .from(workouts)
+    .where(eq(workouts.id, workoutId))
+    .get();
+  if (!existing || !existing.externalId?.startsWith("strava:")) {
+    return { ok: false, message: "Cette séance n'est pas liée à Strava." };
+  }
+
+  const activityId = existing.externalId.slice("strava:".length);
+  const accessToken = await getValidStravaAccessToken();
+  const res = await fetch(`${STRAVA_API}/activities/${activityId}`, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (res.status === 429) throw new StravaRateLimitError();
+  if (!res.ok) {
+    return { ok: false, message: `Strava API erreur ${res.status}.` };
+  }
+  const a = await res.json();
+  const sport = mapRawSport(a.sport_type ?? a.type);
+  const hasRealPower = a.device_watts === true;
+  const rawStreams = await fetchStravaStreams(activityId, accessToken);
+  const stravaLaps = mapStravaLaps(a.laps, sport, hasRealPower);
+
+  const existingStreamRow = await db
+    .select()
+    .from(workoutStreams)
+    .where(eq(workoutStreams.workoutId, workoutId))
+    .get();
+  let existingStreams: WorkoutStreamsData | null = null;
+  if (existingStreamRow?.streamsJson) {
+    try {
+      existingStreams = JSON.parse(existingStreamRow.streamsJson) as WorkoutStreamsData;
+    } catch {
+      existingStreams = null;
+    }
+  }
+
+  const mergedStreams: WorkoutStreamsData | null = rawStreams
+    ? {
+        ...existingStreams,
+        ...rawStreams,
+        power: hasRealPower ? rawStreams.power : existingStreams?.power,
+        laps: stravaLaps.length > 0 ? stravaLaps : existingStreams?.laps,
+      }
+    : existingStreams
+      ? {
+          ...existingStreams,
+          laps: stravaLaps.length > 0 ? stravaLaps : existingStreams.laps,
+        }
+      : null;
+
+  if (mergedStreams && mergedStreams.t.length > 1) {
+    await db
+      .insert(workoutStreams)
+      .values({
+        workoutId,
+        sampleCount: mergedStreams.t.length,
+        streamsJson: JSON.stringify(mergedStreams),
+      })
+      .onConflictDoUpdate({
+        target: workoutStreams.workoutId,
+        set: {
+          sampleCount: mergedStreams.t.length,
+          streamsJson: JSON.stringify(mergedStreams),
+        },
+      })
+      .run();
+  }
+
+  const hasGps = Boolean(mergedStreams?.lat?.some((v) => v != null));
+  return {
+    ok: true,
+    message: `Strava synchronisé : ${stravaLaps.length} tour(s)${hasGps ? " + trace GPS" : ""}.`,
+    lapsCount: stravaLaps.length,
+    hasGps,
+  };
 }
 
 /**

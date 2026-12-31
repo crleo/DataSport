@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 import { SessionDiagnosisCard } from "@/components/workout-analysis/SessionDiagnosisCard";
 import { SessionMetricsGrid } from "@/components/workout-analysis/SessionMetricsGrid";
 import { WorkoutInteractiveAnalysis } from "@/components/workout-analysis/WorkoutInteractiveAnalysis";
-import { SessionDurabilityCard } from "@/components/workout-analysis/SessionDurabilityCard";
-import { SessionSplitsTable } from "@/components/workout-analysis/SessionSplitsTable";
+import { SessionTssSelector } from "@/components/workout-analysis/SessionTssSelector";
+import { RefreshStravaButton } from "@/components/workout-analysis/RefreshStravaButton";
 
 export const dynamic = "force-dynamic";
 
@@ -24,9 +24,10 @@ export default async function WorkoutAnalysisPage({
   const data = await getWorkoutAnalysisData(id);
   if (!data) notFound();
 
-  const { workout, analytics, streams, autoSplits, watchLaps, baseline28d, diagnosis } = data;
+  const { workout, analytics, streams, autoSplits, autoIntervals, watchLaps, baseline28d, diagnosis } = data;
   const dur = workout.durationSec ?? workout.plannedDurationSec;
   const dist = workout.distanceM ?? workout.plannedDistanceM;
+  const isStravaLinked = Boolean(workout.externalId?.startsWith("strava:"));
 
   return (
     <div className="space-y-4">
@@ -51,6 +52,7 @@ export default async function WorkoutAnalysisPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
+          {isStravaLinked && <RefreshStravaButton workoutId={workout.id} />}
           <Button asChild variant="outline" size="sm">
             <Link href={`/workouts/compare?a=${workout.id}`}>
               <GitCompareArrows className="h-3.5 w-3.5" />
@@ -131,22 +133,26 @@ export default async function WorkoutAnalysisPage({
         </div>
       </div>
 
+      <SessionTssSelector
+        workoutId={workout.id}
+        currentTss={workout.tss}
+        currentIf={workout.intensityFactor}
+        activeSource={analytics.tssSource}
+        candidates={analytics.tssCandidates}
+      />
+
       <SessionDiagnosisCard diagnosis={diagnosis} analytics={analytics} />
 
       <SessionMetricsGrid workout={workout} analytics={analytics} baseline={baseline28d} />
 
-      <WorkoutInteractiveAnalysis streams={streams} sport={workout.sport} />
-
-      <SessionDurabilityCard
+      <WorkoutInteractiveAnalysis
+        streams={streams}
+        sport={workout.sport}
         durability={analytics.durability}
         decouplingPct={analytics.decouplingPct}
-        sport={workout.sport}
-      />
-
-      <SessionSplitsTable
         watchLaps={watchLaps}
         autoSplits={autoSplits}
-        sport={workout.sport}
+        autoIntervals={autoIntervals}
       />
 
       {workout.notes && (

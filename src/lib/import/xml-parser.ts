@@ -1,7 +1,7 @@
 import { XMLParser } from "fast-xml-parser";
 import { formatIsoDate } from "@/lib/date";
 import { roundTo } from "@/lib/utils";
-import type { WorkoutStreamsData } from "@/lib/schemas/workout";
+import type { WorkoutLapData, WorkoutStreamsData } from "@/lib/schemas/workout";
 import { mapRawSport, type ParsedActivity } from "./types";
 
 const xmlParser = new XMLParser({
@@ -222,6 +222,35 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
   const lapDist = laps.reduce((s, l) => s + (Number(l.DistanceMeters) || 0), 0);
   const lapCal = laps.reduce((s, l) => s + (Number(l.Calories) || 0), 0);
 
+  let lapStartCursor = 0;
+  const parsedLaps: WorkoutLapData[] = laps
+    .map((l, idx) => {
+      const dur = Math.round(Number(l.TotalTimeSeconds) || 0);
+      const dist = Number(l.DistanceMeters) > 0 ? roundTo(Number(l.DistanceMeters), 1) : null;
+      const startSec = lapStartCursor;
+      lapStartCursor += Math.max(0, dur);
+      const lHr = Number(l.AverageHeartRateBpm?.Value);
+      const lMaxHr = Number(l.MaximumHeartRateBpm?.Value);
+      const lCad = Number(l.Cadence);
+      return {
+        index: idx + 1,
+        startSec,
+        durationSec: dur,
+        distanceM: dist,
+        avgHr: Number.isFinite(lHr) && lHr > 30 ? roundTo(lHr, 0) : null,
+        maxHr: Number.isFinite(lMaxHr) && lMaxHr > 30 ? roundTo(lMaxHr, 0) : null,
+        avgPaceSecKm: dist && dist > 30 && dur > 0 ? roundTo((dur / dist) * 1000, 1) : null,
+        avgPowerW: null,
+        avgCadence: Number.isFinite(lCad) && lCad > 0 ? roundTo(lCad, 1) : null,
+        avgStrideLengthM: null,
+        avgVerticalOscCm: null,
+        avgVerticalRatioPct: null,
+        avgGctMs: null,
+        elevationGainM: null,
+      };
+    })
+    .filter((l) => l.durationSec > 0);
+
   const durationSec = Math.max(1, Math.round(lapDur || t[t.length - 1] || 0));
   const validHr = hr.filter((v): v is number => v != null);
   const validPow = power.filter((v): v is number => v != null);
@@ -257,6 +286,7 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
               ? { lat: latArr, lon: lonArr }
               : {}),
             cadence,
+            ...(parsedLaps.length > 0 ? { laps: parsedLaps } : {}),
           }
         : null,
   };
