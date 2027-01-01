@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   computeBmrBlack1996,
   computeDailyDej,
+  computeInternalWorkoutEnergy,
   DEFAULT_DEJ_CONSTANTS,
 } from "@/lib/nutrition/dej-engine";
+import { computeRunSportSteps } from "@/lib/nutrition/energy-models";
 import { MET_CATEGORIES, MET_COMPENDIUM, searchMetCompendium } from "@/lib/nutrition/met-compendium";
 import { computePeriWorkoutProtocol } from "@/lib/nutrition/peri-workout";
 import { computeRedsRadar } from "@/lib/nutrition/reds-radar";
@@ -364,5 +366,181 @@ describe("DEJ v4.1 Engine — Zero Double-Counting (precision 0.01 kcal)", () =>
     });
     expect(radar.riskLevel).toBe("high");
     expect(radar.energyAvailabilityKcalKgFfm).toBeLessThan(30);
+  });
+
+  it("computes trail/run sport steps via 4-level cascade (FIT strides -> stream -> avgCadence*moving -> fallback)", () => {
+    // Trail outing: 15 km, 2h00 elapsed (7200s), 1h40 moving (6000s = 100 min)
+    // 40 min uphill walk @ 100 spm (4000 steps) + 20 min summit pause (0 steps) + 60 min run @ 170 spm (10200 steps)
+    // Exact steps = 14,200 (vs naive 15 km * 1050 = 15,750)
+    const t: number[] = [];
+    const cadence: Array<number | null> = [];
+    const speed: Array<number | null> = [];
+    for (let sec = 0; sec <= 7200; sec += 5) {
+      t.push(sec);
+      if (sec <= 2400) {
+        cadence.push(100); // uphill walk already in full spm
+        speed.push(1.4);
+      } else if (sec <= 3600) {
+        cadence.push(null); // summit break (stopped)
+        speed.push(0);
+      } else {
+        cadence.push(170); // trail running
+        speed.push(3.2);
+      }
+    }
+
+    // Level 1: valid FIT totalStrides * 2 (7150 * 2 = 14300, coherent with stream ~14200)
+    const lvl1 = computeRunSportSteps({
+      durationSec: 7200,
+      movingDurationSec: 6000,
+      distanceM: 15000,
+      avgCadence: 142,
+      fitTotalStrides: 7150,
+      streams: { t, cadence, speed },
+      runStepsPerKm: 1050,
+    });
+    expect(lvl1.source).toBe("fit_strides");
+    expect(lvl1.steps).toBe(14300);
+
+    // Anti-anomaly guard: corrupted FIT totalStrides (already in steps, so *2 = 28400 -> rejected -> Level 2 stream)
+    const lvl1Anomalous = computeRunSportSteps({
+      durationSec: 7200,
+      movingDurationSec: 6000,
+      distanceM: 15000,
+      avgCadence: 142,
+      fitTotalStrides: 14200,
+      streams: { t, cadence, speed },
+      runStepsPerKm: 1050,
+    });
+    expect(lvl1Anomalous.source).toBe("cadence_stream");
+    expect(lvl1Anomalous.steps).toBeGreaterThanOrEqual(14100);
+    expect(lvl1Anomalous.steps).toBeLessThanOrEqual(14300);
+
+    // Level 2: single-leg raw stream (e.g. Strava) gives same integral
+    const rawSingleLegCad = cadence.map((c) => (c != null ? c / 2 : null));
+    const lvl2SingleLeg = computeRunSportSteps({
+      durationSec: 7200,
+      movingDurationSec: 6000,
+      distanceM: 15000,
+      avgCadence: 71,
+      streams: { t, cadence: rawSingleLegCad, speed },
+      runStepsPerKm: 1050,
+    });
+    expect(lvl2SingleLeg.source).toBe("cadence_stream");
+    expect(lvl2SingleLeg.steps).toBeGreaterThanOrEqual(14100);
+    expect(lvl2SingleLeg.steps).toBeLessThanOrEqual(14300);
+
+    // Level 3: avgCadence (single-leg Strava 82 -> 164 spm) * movingDurationSec (6000s = 100 min) = 16400
+    const lvl3 = computeRunSportSteps({
+      durationSec: 7200,
+      movingDurationSec: 6000,
+      distanceM: 15000,
+      avgCadence: 82,
+      runStepsPerKm: 1050,
+    });
+    expect(lvl3.source).toBe("avg_cadence");
+    expect(lvl3.steps).toBe(16400);
+
+    // Sensor dropout guard: running at 3.0 m/s with cadence=null for 50% of time -> falls back to Level 3 avgCadence
+    const dropoutCad = t.map((_, idx) => (idx % 2 === 0 ? 170 : null));
+    const dropoutSpd = t.map(() => 3.0);
+    const lvlDropout = computeRunSportSteps({
+      durationSec: 7200,
+      movingDurationSec: 6000,
+      distanceM: 15000,
+      avgCadence: 170,
+      streams: { t, cadence: dropoutCad, speed: dropoutSpd },
+      runStepsPerKm: 1050,
+    });
+    expect(lvlDropout.source).toBe("avg_cadence");
+    expect(lvlDropout.steps).toBe(17000);
+
+    // Level 4: planned workout without cadence -> distance fallback
+    const lvl4 = computeRunSportSteps({
+      durationSec: 3000,
+      distanceM: 10000,
+      avgCadence: null,
+      runStepsPerKm: 1050,
+      isCompleted: false,
+    });
+    expect(lvl4.source).toBe("distance_fallback");
+    expect(lvl4.steps).toBe(10500);
+  });
+
+  it("reuses cached FIT/stream sportSteps in computeDailyDej and live avgCadence*movingDuration when uncached", () => {
+    const trailCached = makeWorkout({
+      id: "trail-cached",
+      sport: "run",
+      title: "Trail 18km D+1100",
+      durationSec: 9000,
+      movingDurationSec: 8100,
+      distanceM: 18000,
+      avgCadence: 154,
+      analyticsJson: JSON.stringify({
+        version: 7,
+        energy: {
+          netKcal: 1500,
+          grossKcal: 1680,
+          bmrDeductedKcal: 180,
+          method: "Course Margaria-Minetti NET",
+          source: "run_minetti_streams",
+          sportSteps: 21450,
+          sportStepsSource: "fit_strides",
+        },
+      }),
+    });
+
+    const resCached = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 26000,
+      workouts: [trailCached],
+      metActivities: [],
+      entries: [],
+    });
+    expect(resCached.deductedSportSteps).toBe(21450);
+    expect(resCached.netSteps).toBe(4550);
+    expect(resCached.workoutsBreakdown[0]?.estimatedStepsSource).toBe("fit_strides");
+
+    // Uncached existing workout with Strava single-leg avgCadence=81 (162 spm) and movingDurationSec=5400 (90 min)
+    const trailUncached = makeWorkout({
+      id: "trail-uncached",
+      sport: "run",
+      durationSec: 6300,
+      movingDurationSec: 5400,
+      distanceM: 12000,
+      avgCadence: 81,
+      analyticsJson: null,
+    });
+    const resUncached = computeDailyDej({
+      date: "2026-06-14",
+      profile,
+      weightKg: 70,
+      rawSteps: 20000,
+      workouts: [trailUncached],
+      metActivities: [],
+      entries: [],
+    });
+    // 162 spm * 90 min = 14,580 steps (NOT 12 km * 1050 = 12,600 and NOT 162 * 105 min = 17,010)
+    expect(resUncached.deductedSportSteps).toBe(14580);
+    expect(resUncached.netSteps).toBe(5420);
+    expect(resUncached.workoutsBreakdown[0]?.estimatedStepsSource).toBe("avg_cadence");
+
+    // computeInternalWorkoutEnergy caches sportSteps & sportStepsSource
+    const energy = computeInternalWorkoutEnergy({
+      sport: "run",
+      date: "2026-06-14",
+      title: "Trail",
+      durationSec: 6000,
+      movingDurationSec: 5400,
+      distanceM: 14000,
+      elevationGainM: 800,
+      avgCadence: 158,
+      fitTotalStrides: 7100,
+      profile,
+    });
+    expect(energy?.sportSteps).toBe(14200);
+    expect(energy?.sportStepsSource).toBe("fit_strides");
   });
 });

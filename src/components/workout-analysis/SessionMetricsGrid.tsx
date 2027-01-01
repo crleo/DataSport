@@ -1,6 +1,7 @@
 import type { WorkoutRow } from "@/db/schema";
 import type { WorkoutAnalyticsData } from "@/lib/schemas/workout";
 import type { Baseline28d } from "@/lib/physiology/labs";
+import { formatSportStepsSourceLabel } from "@/lib/nutrition/energy-models";
 import { cn } from "@/lib/utils";
 
 interface MetricTile {
@@ -81,6 +82,13 @@ export function SessionMetricsGrid({
         value: `${bio.avgCadenceSpm}`,
         sub: "pas / min (spm)",
         delta: makeDelta(bio.avgCadenceSpm, baseline.cadence, { unit: " spm", decimals: 1 }),
+      });
+    }
+    if (analytics.energy?.sportSteps != null && analytics.energy.sportSteps > 0) {
+      tiles.push({
+        label: "Pas séance",
+        value: analytics.energy.sportSteps.toLocaleString("fr-FR"),
+        sub: formatSportStepsSourceLabel(analytics.energy.sportStepsSource),
       });
     }
     if (bio?.avgStrideLengthM != null) {

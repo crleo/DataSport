@@ -117,7 +117,7 @@ export async function getWorkoutAnalysisData(workoutId: string) {
     };
   }
 
-  if (!analytics.energy) {
+  if (!analytics.energy || (workout.sport === "run" && analytics.energy.sportSteps == null)) {
     const energy = computeInternalWorkoutEnergy({
       sport: workout.sport,
       date: workout.date,
@@ -129,6 +129,11 @@ export async function getWorkoutAnalysisData(workoutId: string) {
       avgHr: workout.avgHr,
       avgPowerW: workout.avgPowerW,
       workKj: workout.workKj,
+      avgCadence: workout.avgCadence,
+      preservedFitSteps:
+        analytics.energy?.sportStepsSource === "fit_strides"
+          ? analytics.energy.sportSteps
+          : null,
       rpe: workout.rpe,
       strengthSetsJson: workout.strengthSetsJson,
       streams,

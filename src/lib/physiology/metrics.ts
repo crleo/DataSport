@@ -23,7 +23,7 @@ import {
 } from "@/lib/physiology/biomechanics";
 import { computeWorkoutCurves } from "@/lib/physiology/curves";
 
-export const WORKOUT_ANALYTICS_VERSION = 6;
+export const WORKOUT_ANALYTICS_VERSION = 7;
 
 /** Computes Coggan Normalized Power (30s rolling mean ^ 4 -> mean -> 4th root). */
 export function computeNormalizedPower(

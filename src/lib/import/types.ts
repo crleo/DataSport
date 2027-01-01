@@ -9,6 +9,7 @@ export interface SessionDynamicsSummary {
   avgGctBalancePct?: number | null;
   avgLrBalancePct?: number | null;
   avgTempC?: number | null;
+  totalStrides?: number | null;
 }
 
 export interface ParsedActivity {

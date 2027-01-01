@@ -226,6 +226,15 @@ export const workoutCurvesSchema = z.object({
 
 export type WorkoutCurvesData = z.infer<typeof workoutCurvesSchema>;
 
+export const sportStepsSourceValues = [
+  "fit_strides",
+  "cadence_stream",
+  "avg_cadence",
+  "distance_fallback",
+  "duration_fallback",
+] as const;
+export type SportStepsSource = (typeof sportStepsSourceValues)[number];
+
 export const workoutEnergySchema = z.object({
   netKcal: z.number().nonnegative(),
   grossKcal: z.number().nonnegative(),
@@ -244,6 +253,8 @@ export const workoutEnergySchema = z.object({
   elevationBonusKcal: z.number().nullable().optional(),
   equivalentFlatKm: z.number().nullable().optional(),
   referenceWeightKg: z.number().positive().optional(),
+  sportSteps: z.number().int().nonnegative().nullable().optional(),
+  sportStepsSource: z.enum(sportStepsSourceValues).nullable().optional(),
 });
 
 export type WorkoutEnergyData = z.infer<typeof workoutEnergySchema>;

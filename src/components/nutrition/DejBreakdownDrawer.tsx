@@ -126,6 +126,12 @@ export function DejBreakdownDrawer({
                   <p className="text-[11px] text-muted-foreground">
                     {w.method} · Brut {w.grossKcal.toFixed(0)} − MB {w.bmrDeductedKcal.toFixed(0)}
                   </p>
+                  {w.estimatedSteps > 0 && (
+                    <p className="text-[11px] text-muted-foreground tabular-nums">
+                      −{w.estimatedSteps.toLocaleString("fr-FR")} pas
+                      {w.estimatedStepsDetail ? ` (${w.estimatedStepsDetail})` : ""}
+                    </p>
+                  )}
                 </div>
                 <strong className="shrink-0">+{w.netKcal.toFixed(0)} kcal</strong>
               </div>
@@ -142,6 +148,7 @@ export function DejBreakdownDrawer({
                   <p className="font-medium">{m.label}</p>
                   <p className="text-[11px] text-muted-foreground">
                     {m.durationMin} min · {m.met} MET · Brut {m.grossKcal.toFixed(0)} kcal
+                    {m.estimatedSteps > 0 ? ` · −${m.estimatedSteps.toLocaleString("fr-FR")} pas` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-1">

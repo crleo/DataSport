@@ -4,7 +4,10 @@ import { formatIsoDate } from "@/lib/date";
 import { roundTo } from "@/lib/utils";
 import type { SportType } from "@/lib/schemas/settings";
 import type { WorkoutLapData, WorkoutStreamsData } from "@/lib/schemas/workout";
-import { normalizeRunCadenceSpm } from "@/lib/physiology/biomechanics";
+import {
+  normalizeRunCadenceSpm,
+  normalizeRunCadenceStreamSpm,
+} from "@/lib/physiology/biomechanics";
 import { mapRawSport, type ParsedActivity, type SessionDynamicsSummary } from "./types";
 
 function defaultTitleForSport(sport: SportType, dateStr: string): string {
@@ -164,7 +167,15 @@ export function parseFitBuffer(
   let firstTsMs: number | null = null;
   let lastTsMs: number | null = null;
 
-  for (const r of records) {
+  const rawCadenceStream: Array<number | null> = records.map((r) => {
+    const frac = typeof r.fractionalCadence === "number" ? r.fractionalCadence : 0;
+    return typeof r.cadence === "number" && r.cadence > 0 ? r.cadence + frac : null;
+  });
+  const normalizedRunCadStream =
+    sport === "run" ? normalizeRunCadenceStreamSpm(rawCadenceStream) : null;
+
+  for (let idx = 0; idx < records.length; idx++) {
+    const r = records[idx];
     const ts = r.timestamp instanceof Date ? r.timestamp.getTime() : null;
     if (ts != null) {
       if (firstTsMs === null) firstTsMs = ts;
@@ -190,11 +201,10 @@ export function parseFitBuffer(
           ? roundTo(r.altitude, 1)
           : null;
 
-    const frac = typeof r.fractionalCadence === "number" ? r.fractionalCadence : 0;
-    const rawCad = typeof r.cadence === "number" && r.cadence > 0 ? r.cadence + frac : null;
+    const rawCad = rawCadenceStream[idx];
     const cad =
       sport === "run"
-        ? normalizeRunCadenceSpm(rawCad)
+        ? (normalizedRunCadStream?.[idx] ?? null)
         : rawCad != null
           ? roundTo(rawCad, 1)
           : null;
@@ -351,15 +361,29 @@ export function parseFitBuffer(
       : typeof session.avgCadence === "number"
         ? session.avgCadence + (typeof session.avgFractionalCadence === "number" ? session.avgFractionalCadence : 0)
         : null;
+  const validStreamCad = cadence.filter((v): v is number => v != null && v > 0);
+  const streamAvgCad =
+    validStreamCad.length > 0
+      ? roundTo(validStreamCad.reduce((a, b) => a + b, 0) / validStreamCad.length, 1)
+      : null;
   const avgCadence =
     sport === "run"
-      ? normalizeRunCadenceSpm(sessionRawCad)
+      ? (normalizeRunCadenceSpm(sessionRawCad) ?? streamAvgCad)
       : sessionRawCad != null
         ? roundTo(sessionRawCad, 1)
-        : null;
+        : streamAvgCad;
 
   const caloriesKcal =
     typeof session.totalCalories === "number" ? session.totalCalories : null;
+
+  const rawTotalStrides =
+    sport === "run"
+      ? typeof session.totalStrides === "number" && session.totalStrides > 0
+        ? Math.round(session.totalStrides)
+        : typeof session.totalCycles === "number" && session.totalCycles > 0
+          ? Math.round(session.totalCycles)
+          : null
+      : null;
 
   const sessionDynamics: SessionDynamicsSummary = {
     avgStepLengthM: normalizeStepLengthM(session.avgStepLength),
@@ -369,6 +393,7 @@ export function parseFitBuffer(
     avgGctBalancePct: normalizeBalancePct(session.avgStanceTimeBalance),
     avgLrBalancePct: normalizeBalancePct(session.leftRightBalance),
     avgTempC: typeof session.avgTemperature === "number" ? roundTo(session.avgTemperature, 1) : null,
+    totalStrides: rawTotalStrides,
   };
 
   const hasAny = (arr: Array<number | null>) => arr.some((v) => v != null);

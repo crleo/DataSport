@@ -92,6 +92,16 @@ describe("Import Parsers & Deduplication", () => {
     expect(res.avgHr).toBeCloseTo(145.3, 0);
   });
 
+  it("extracts and normalizes running cadence from GPX extensions", () => {
+    const gpxWithCad = SAMPLE_GPX.replaceAll(
+      "</hr></TrackPointExtension>",
+      "</hr><cad>85</cad></TrackPointExtension>"
+    );
+    const res = parseGpxXml(gpxWithCad);
+    expect(res.avgCadence).toBe(170);
+    expect(res.streams?.cadence).toEqual([170, 170, 170]);
+  });
+
   it("parses TCX activity with power and HR", () => {
     const res = parseTcxXml(SAMPLE_TCX);
     expect(res.sport).toBe("bike");

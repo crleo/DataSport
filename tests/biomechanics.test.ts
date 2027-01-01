@@ -3,16 +3,28 @@ import {
   computeAutoSplits,
   computeBiomechanicsAndDurability,
   normalizeRunCadenceSpm,
+  normalizeRunCadenceStreamSpm,
 } from "@/lib/physiology/biomechanics";
 import { buildSessionDiagnosis, computeSameSportBaseline28d } from "@/lib/physiology/labs";
 import type { WorkoutRow } from "@/db/schema";
 import type { WorkoutStreamsData } from "@/lib/schemas/workout";
 
 describe("biomechanics, economy & durability engine", () => {
-  it("normalizes single-leg FIT running cadence to spm", () => {
+  it("normalizes single-leg FIT running cadence to spm without double-multiplying slow trail walks", () => {
     expect(normalizeRunCadenceSpm(86)).toBe(172);
     expect(normalizeRunCadenceSpm(176)).toBe(176);
+    expect(normalizeRunCadenceSpm(30)).toBe(60); // slow steep uphill hike
+    expect(normalizeRunCadenceSpm(10)).toBeNull(); // noise
     expect(normalizeRunCadenceSpm(null)).toBeNull();
+
+    // Raw single-leg trail stream (uphill walk 48 rpm + flat run 86 rpm + pause 0)
+    expect(normalizeRunCadenceStreamSpm([48, 52, 84, 86, 87, 0, null])).toEqual([
+      96, 104, 168, 172, 174, null, null,
+    ]);
+    // Already-normalized full spm trail stream must NOT double-multiply 96/104 uphill samples!
+    expect(normalizeRunCadenceStreamSpm([96, 104, 168, 172, 174, null])).toEqual([
+      96, 104, 168, 172, 174, null,
+    ]);
   });
 
   it("computes stride length, vertical ratio, economy & durability drift for a run", () => {

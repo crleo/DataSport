@@ -7,6 +7,7 @@ import type {
 import { completedYears } from "@/lib/date";
 import { dejConstantsOverrideSchema, type DejConstantsOverride } from "@/lib/schemas/settings";
 import type {
+  SportStepsSource,
   StrengthSet,
   WorkoutAnalyticsData,
   WorkoutEnergyData,
@@ -16,6 +17,7 @@ import { roundTo } from "@/lib/utils";
 import {
   computeBikeInternalEnergy,
   computeRunBiomechanicalEnergy,
+  computeRunSportSteps,
 } from "./energy-models";
 
 export interface DejConstants {
@@ -115,6 +117,8 @@ export interface WorkoutEnergyBreakdown {
   bmrDeductedKcal: number;
   netKcal: number;
   estimatedSteps: number;
+  estimatedStepsSource?: SportStepsSource | null;
+  estimatedStepsDetail?: string | null;
   missingPower?: boolean;
 }
 
@@ -187,7 +191,6 @@ export function computeWorkoutNetEnergy(params: {
   const distanceM = isCompleted
     ? (workout.distanceM ?? workout.plannedDistanceM)
     : workout.plannedDistanceM;
-  const distanceKm = (distanceM ?? 0) / 1000;
   const elevationGainM = isCompleted
     ? (workout.elevationGainM ?? workout.plannedElevationM)
     : workout.plannedElevationM;
@@ -197,13 +200,25 @@ export function computeWorkoutNetEnergy(params: {
   let netKcal = 0;
   let method = "";
   let estimatedSteps = 0;
+  let estimatedStepsSource: SportStepsSource | null = null;
+  let estimatedStepsDetail: string | null = null;
   let missingPower = false;
 
   if (workout.sport === "run") {
-    estimatedSteps =
-      distanceKm > 0
-        ? Math.round(distanceKm * constants.runStepsPerKm)
-        : Math.round(durationMin * 165);
+    const stepsRes = computeRunSportSteps({
+      durationSec,
+      movingDurationSec: isCompleted ? workout.movingDurationSec : null,
+      distanceM,
+      avgCadence: isCompleted ? workout.avgCadence : null,
+      streams,
+      runStepsPerKm: constants.runStepsPerKm,
+      cachedSteps: cachedEnergy?.sportSteps,
+      cachedSource: cachedEnergy?.sportStepsSource,
+      isCompleted,
+    });
+    estimatedSteps = stepsRes.steps;
+    estimatedStepsSource = stepsRes.source;
+    estimatedStepsDetail = stepsRes.detail;
 
     if (
       isCompleted &&
@@ -337,6 +352,8 @@ export function computeWorkoutNetEnergy(params: {
     bmrDeductedKcal: roundTo(bmrDeducted, 2),
     netKcal: roundTo(netKcal, 2),
     estimatedSteps,
+    estimatedStepsSource,
+    estimatedStepsDetail,
     missingPower,
   };
 }
@@ -356,6 +373,9 @@ export function computeInternalWorkoutEnergy(params: {
   avgHr?: number | null;
   avgPowerW?: number | null;
   workKj?: number | null;
+  avgCadence?: number | null;
+  fitTotalStrides?: number | null;
+  preservedFitSteps?: number | null;
   rpe?: number | null;
   strengthSetsJson?: string | null;
   streams?: WorkoutStreamsData | null;
@@ -376,6 +396,25 @@ export function computeInternalWorkoutEnergy(params: {
     }) / 24;
   const constants = resolveDejConstants(profile.dejConstantsJson);
 
+  const runSteps =
+    params.sport === "run"
+      ? params.preservedFitSteps != null && params.preservedFitSteps > 0
+        ? {
+            steps: Math.round(params.preservedFitSteps),
+            source: "fit_strides" as const,
+          }
+        : computeRunSportSteps({
+            durationSec: params.durationSec,
+            movingDurationSec: params.movingDurationSec,
+            distanceM: params.distanceM,
+            avgCadence: params.avgCadence,
+            fitTotalStrides: params.fitTotalStrides,
+            streams,
+            runStepsPerKm: constants.runStepsPerKm,
+            isCompleted: true,
+          })
+      : null;
+
   if (params.sport === "run") {
     const bio = computeRunBiomechanicalEnergy({
       distanceM: params.distanceM,
@@ -386,7 +425,12 @@ export function computeInternalWorkoutEnergy(params: {
       margariaNetKcalPerKgKm: constants.margariaNetKcalPerKgKm,
       streams,
     });
-    if (bio) return bio;
+    if (bio) {
+      return {
+        ...bio,
+        ...(runSteps ? { sportSteps: runSteps.steps, sportStepsSource: runSteps.source } : {}),
+      };
+    }
   }
 
   if (params.sport === "bike") {
@@ -422,6 +466,7 @@ export function computeInternalWorkoutEnergy(params: {
     avgHr: params.avgHr ?? null,
     avgPowerW: params.avgPowerW ?? null,
     workKj: params.workKj ?? null,
+    avgCadence: params.avgCadence ?? null,
     rpe: params.rpe ?? null,
     strengthSetsJson: params.strengthSetsJson ?? null,
     plannedDurationSec: null,
@@ -450,6 +495,7 @@ export function computeInternalWorkoutEnergy(params: {
     method: fallback.method,
     source: fallback.method.includes("Keytel") ? "keytel_hr" : "met",
     referenceWeightKg: weightKg,
+    ...(runSteps ? { sportSteps: runSteps.steps, sportStepsSource: runSteps.source } : {}),
   };
 }
 

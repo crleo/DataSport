@@ -15,6 +15,7 @@ import {
   type WorkoutAnalyticsData,
   type WorkoutStreamsData,
 } from "@/lib/schemas/workout";
+import { normalizeRunCadenceSpm } from "@/lib/physiology/biomechanics";
 import { resolveThresholdsAtDate } from "@/lib/physiology/zones";
 import {
   computeBikeTss,
@@ -507,6 +508,15 @@ export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActio
         ? computeNgpSecKm(streams.speed, streams.elev, streams.t)
         : w.ngpSecKm;
 
+    const normalizedAvgCadence =
+      w.sport === "run" ? (normalizeRunCadenceSpm(w.avgCadence) ?? w.avgCadence) : w.avgCadence;
+    const preservedFitSteps =
+      prevAnalytics?.energy?.sportStepsSource === "fit_strides" &&
+      prevAnalytics.energy.sportSteps != null &&
+      prevAnalytics.energy.sportSteps > 0
+        ? prevAnalytics.energy.sportSteps
+        : null;
+
     const analytics = computeWorkoutAnalytics({
       sport: w.sport,
       durationSec: w.durationSec ?? w.plannedDurationSec ?? 0,
@@ -516,7 +526,7 @@ export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActio
       ngpSecKm: recomputedNgp,
       avgPowerW: w.avgPowerW,
       normalizedPowerW: recomputedNp,
-      avgCadence: w.avgCadence,
+      avgCadence: normalizedAvgCadence,
       weightKg: profile.weightKg,
       streams,
       steps,
@@ -555,6 +565,8 @@ export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActio
       avgHr: w.avgHr,
       avgPowerW: w.avgPowerW,
       workKj: w.workKj,
+      avgCadence: normalizedAvgCadence,
+      preservedFitSteps,
       rpe: w.rpe,
       strengthSetsJson: w.strengthSetsJson,
       streams,
@@ -565,6 +577,7 @@ export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActio
     await db
       .update(workouts)
       .set({
+        ...(normalizedAvgCadence !== w.avgCadence ? { avgCadence: normalizedAvgCadence } : {}),
         normalizedPowerW: recomputedNp ?? w.normalizedPowerW,
         ngpSecKm: recomputedNgp ?? w.ngpSecKm,
         ...(tssRes.tss != null ? { tss: tssRes.tss, intensityFactor: tssRes.intensityFactor } : {}),
@@ -583,7 +596,7 @@ export async function recomputeHistoricalAnalyticsAction(): Promise<WorkoutActio
   revalidatePath("/analytics");
   return {
     ok: true,
-    message: `${updatedCount} séance(s) recalculée(s) (TSS v6 + NGP 30s + calories + analyses).`,
+    message: `${updatedCount} séance(s) recalculée(s) (TSS + NGP 30s + calories + pas cadence + analyses).`,
   };
 }
 

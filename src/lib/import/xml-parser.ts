@@ -2,6 +2,10 @@ import { XMLParser } from "fast-xml-parser";
 import { formatIsoDate } from "@/lib/date";
 import { roundTo } from "@/lib/utils";
 import type { WorkoutLapData, WorkoutStreamsData } from "@/lib/schemas/workout";
+import {
+  normalizeRunCadenceSpm,
+  normalizeRunCadenceStreamSpm,
+} from "@/lib/physiology/biomechanics";
 import { mapRawSport, type ParsedActivity } from "./types";
 
 const xmlParser = new XMLParser({
@@ -118,6 +122,14 @@ export function parseGpxXml(xml: string, fallbackTitle = "Sortie GPX"): ParsedAc
   const validHr = hr.filter((v): v is number => v != null);
   const validPow = power.filter((v): v is number => v != null);
 
+  const finalCadence =
+    sport === "run" ? normalizeRunCadenceStreamSpm(cadence) : cadence;
+  const validCad = finalCadence.filter((v): v is number => v != null && v > 0);
+  const avgCadence =
+    validCad.length > 0
+      ? roundTo(validCad.reduce((a, b) => a + b, 0) / validCad.length, 1)
+      : null;
+
   const hasGps = latArr.some((v) => v != null) && lonArr.some((v) => v != null);
   const streams: WorkoutStreamsData = {
     t,
@@ -127,7 +139,7 @@ export function parseGpxXml(xml: string, fallbackTitle = "Sortie GPX"): ParsedAc
     pace,
     elev,
     ...(hasGps ? { lat: latArr, lon: lonArr } : {}),
-    cadence,
+    cadence: finalCadence,
   };
   return {
     sport,
@@ -145,7 +157,7 @@ export function parseGpxXml(xml: string, fallbackTitle = "Sortie GPX"): ParsedAc
       validPow.length > 0
         ? roundTo(((validPow.reduce((a, b) => a + b, 0) / validPow.length) * durationSec) / 1000, 1)
         : null,
-    avgCadence: null,
+    avgCadence,
     caloriesKcal: null,
     streams,
   };
@@ -232,6 +244,12 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
       const lHr = Number(l.AverageHeartRateBpm?.Value);
       const lMaxHr = Number(l.MaximumHeartRateBpm?.Value);
       const lCad = Number(l.Cadence);
+      const lapAvgCad =
+        Number.isFinite(lCad) && lCad > 0
+          ? sport === "run"
+            ? normalizeRunCadenceSpm(lCad)
+            : roundTo(lCad, 1)
+          : null;
       return {
         index: idx + 1,
         startSec,
@@ -241,7 +259,7 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
         maxHr: Number.isFinite(lMaxHr) && lMaxHr > 30 ? roundTo(lMaxHr, 0) : null,
         avgPaceSecKm: dist && dist > 30 && dur > 0 ? roundTo((dur / dist) * 1000, 1) : null,
         avgPowerW: null,
-        avgCadence: Number.isFinite(lCad) && lCad > 0 ? roundTo(lCad, 1) : null,
+        avgCadence: lapAvgCad,
         avgStrideLengthM: null,
         avgVerticalOscCm: null,
         avgVerticalRatioPct: null,
@@ -254,6 +272,13 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
   const durationSec = Math.max(1, Math.round(lapDur || t[t.length - 1] || 0));
   const validHr = hr.filter((v): v is number => v != null);
   const validPow = power.filter((v): v is number => v != null);
+  const finalTcxCadence =
+    sport === "run" ? normalizeRunCadenceStreamSpm(cadence) : cadence;
+  const validTcxCad = finalTcxCadence.filter((v): v is number => v != null && v > 0);
+  const avgCadence =
+    validTcxCad.length > 0
+      ? roundTo(validTcxCad.reduce((a, b) => a + b, 0) / validTcxCad.length, 1)
+      : null;
 
   return {
     sport,
@@ -271,7 +296,7 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
       validPow.length > 0
         ? roundTo(((validPow.reduce((a, b) => a + b, 0) / validPow.length) * durationSec) / 1000, 1)
         : null,
-    avgCadence: null,
+    avgCadence,
     caloriesKcal: lapCal > 0 ? lapCal : null,
     streams:
       t.length > 1
@@ -285,7 +310,7 @@ export function parseTcxXml(xml: string, fallbackTitle = "Sortie TCX"): ParsedAc
             ...(latArr.some((v) => v != null) && lonArr.some((v) => v != null)
               ? { lat: latArr, lon: lonArr }
               : {}),
-            cadence,
+            cadence: finalTcxCadence,
             ...(parsedLaps.length > 0 ? { laps: parsedLaps } : {}),
           }
         : null,

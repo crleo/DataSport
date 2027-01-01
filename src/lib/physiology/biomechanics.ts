@@ -10,12 +10,45 @@ import type {
 import type { SessionDynamicsSummary } from "@/lib/import/types";
 import { clamp, roundTo } from "@/lib/utils";
 
-/** Converts single-leg running cadence (45..115 rpm) into full steps/min (spm). */
+/**
+ * Converts single-leg running/trail cadence (20..118 rpm, including slow uphill hiking)
+ * into full steps/min (spm). Values already in 119..250 spm are preserved.
+ */
 export function normalizeRunCadenceSpm(raw: number | null | undefined): number | null {
-  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 35) return null;
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 20) return null;
   if (raw <= 118) return roundTo(raw * 2, 1);
   if (raw <= 250) return roundTo(raw, 1);
   return null;
+}
+
+/**
+ * Normalizes an entire running/trail cadence stream to full steps/min (spm) using
+ * stream-level P90 scale detection. Prevents double-multiplying low-cadence uphill
+ * walking samples (e.g. 90-115 spm) in streams that are already expressed in full spm.
+ */
+export function normalizeRunCadenceStreamSpm(
+  raw: Array<number | null> | undefined
+): Array<number | null> {
+  if (!raw || raw.length === 0) return [];
+  const valid: number[] = [];
+  for (const v of raw) {
+    if (typeof v === "number" && Number.isFinite(v) && v >= 20 && v <= 250) {
+      valid.push(v);
+    }
+  }
+  if (valid.length === 0) return raw.map(() => null);
+
+  valid.sort((a, b) => a - b);
+  const p90 = valid[Math.min(valid.length - 1, Math.floor(valid.length * 0.9))];
+  const isSingleLeg = p90 <= 118;
+
+  return raw.map((v) => {
+    if (typeof v !== "number" || !Number.isFinite(v)) return null;
+    if (isSingleLeg) {
+      return v >= 20 && v <= 125 ? roundTo(v * 2, 1) : null;
+    }
+    return v >= 40 && v <= 250 ? roundTo(v, 1) : null;
+  });
 }
 
 function avgValid(arr: Array<number | null | undefined> | undefined, min = -Infinity, max = Infinity): number | null {
@@ -58,11 +91,12 @@ export function deriveStrideStreamM(
   }
   if (!streams.speed || !streams.cadence) return { values: [], source: "none" };
 
+  const normalizedCad = normalizeRunCadenceStreamSpm(streams.cadence);
   const out: Array<number | null> = [];
   let found = false;
   for (let i = 0; i < streams.t.length; i++) {
     const spd = streams.speed[i];
-    const cad = normalizeRunCadenceSpm(streams.cadence[i]);
+    const cad = normalizedCad[i];
     if (typeof spd === "number" && spd > 1.0 && cad != null && cad >= 110) {
       const stride = spd / (cad / 60);
       if (stride >= 0.45 && stride <= 2.6) {
@@ -119,7 +153,7 @@ export function computeBiomechanicsAndDurability(params: {
 
   // 1. Cadence & Stride Length
   const cadSamples = isRun && streams?.cadence
-    ? streams.cadence.map((c) => normalizeRunCadenceSpm(c))
+    ? normalizeRunCadenceStreamSpm(streams.cadence)
     : undefined;
   const rawRunCadAvg = isRun
     ? (avgValid(cadSamples, 100, 240) ?? normalizeRunCadenceSpm(avgCadence))
@@ -403,6 +437,8 @@ export function computeAutoSplits(
   if (!streams || !streams.speed || streams.t.length < 10) return [];
   const splitTargetM = sport === "bike" ? 5000 : 1000;
   const strideDerived = deriveStrideStreamM(streams, sport);
+  const normalizedRunCadence =
+    sport === "run" && streams.cadence ? normalizeRunCadenceStreamSpm(streams.cadence) : null;
 
   const splits: WorkoutLapData[] = [];
   let accDist = 0;
@@ -415,9 +451,10 @@ export function computeAutoSplits(
     const dur = Math.max(1, endSec - segStartSec);
     const hrs = streams.hr?.slice(segStartIdx, endIdx + 1) ?? [];
     const pows = streams.power?.slice(segStartIdx, endIdx + 1) ?? [];
-    const cads = (streams.cadence?.slice(segStartIdx, endIdx + 1) ?? []).map((c) =>
-      sport === "run" ? normalizeRunCadenceSpm(c) : c
-    );
+    const cads =
+      sport === "run"
+        ? (normalizedRunCadence?.slice(segStartIdx, endIdx + 1) ?? [])
+        : (streams.cadence?.slice(segStartIdx, endIdx + 1) ?? []);
     const strides = strideDerived.values.slice(segStartIdx, endIdx + 1);
     const oscs = streams.verticalOscCm?.slice(segStartIdx, endIdx + 1) ?? [];
     const vrs = streams.verticalRatioPct?.slice(segStartIdx, endIdx + 1) ?? [];

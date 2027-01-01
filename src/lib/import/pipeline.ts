@@ -27,6 +27,9 @@ export interface ImportOutcome {
 }
 
 function hasRicherFitData(activity: ParsedActivity): boolean {
+  if (activity.sessionDynamics?.totalStrides && activity.sessionDynamics.totalStrides > 0) {
+    return true;
+  }
   const s = activity.streams;
   if (!s) return false;
   return Boolean(
@@ -125,6 +128,8 @@ export async function ingestParsedActivity(
     avgHr: activity.avgHr,
     avgPowerW: activity.avgPowerW,
     workKj: activity.workKj,
+    avgCadence: activity.avgCadence,
+    fitTotalStrides: activity.sessionDynamics?.totalStrides ?? null,
     streams: activity.streams,
     profile,
   });

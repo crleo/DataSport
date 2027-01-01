@@ -4,7 +4,10 @@ import { oauthTokens, workouts, workoutStreams } from "@/db/schema";
 import { addDays, todayIso } from "@/lib/date";
 import { roundTo } from "@/lib/utils";
 import type { WorkoutLapData, WorkoutStreamsData } from "@/lib/schemas/workout";
-import { normalizeRunCadenceSpm } from "@/lib/physiology/biomechanics";
+import {
+  normalizeRunCadenceSpm,
+  normalizeRunCadenceStreamSpm,
+} from "@/lib/physiology/biomechanics";
 import { mapRawSport, type ParsedActivity } from "./types";
 import { ingestParsedActivity, type ImportOutcome } from "./pipeline";
 
@@ -267,9 +270,14 @@ export async function importStravaActivityById(
   const rawStreams = await fetchStravaStreams(activityId, accessToken);
   const stravaLaps = mapStravaLaps(a.laps, sport, hasRealPower);
   // Ignore Strava estimated power streams when no physical power meter was present
+  const normalizedCadence =
+    rawStreams?.cadence && sport === "run"
+      ? normalizeRunCadenceStreamSpm(rawStreams.cadence)
+      : rawStreams?.cadence;
   const streams = rawStreams
     ? {
         ...rawStreams,
+        cadence: normalizedCadence,
         power: hasRealPower ? rawStreams.power : undefined,
         ...(stravaLaps.length > 0 ? { laps: stravaLaps } : {}),
       }
@@ -277,6 +285,13 @@ export async function importStravaActivityById(
 
   const startLocal = String(a.start_date_local ?? a.start_date ?? new Date().toISOString());
   const date = startLocal.slice(0, 10);
+  const rawAvgCad = Number(a.average_cadence) > 0 ? Number(a.average_cadence) : null;
+  const avgCadence =
+    sport === "run"
+      ? normalizeRunCadenceSpm(rawAvgCad)
+      : rawAvgCad != null
+        ? roundTo(rawAvgCad, 1)
+        : null;
   const parsed: ParsedActivity = {
     sport,
     date,
@@ -295,7 +310,7 @@ export async function importStravaActivityById(
       hasRealPower && Number(a.kilojoules) > 0
         ? roundTo(Number(a.kilojoules), 1)
         : null,
-    avgCadence: Number(a.average_cadence) > 0 ? Number(a.average_cadence) : null,
+    avgCadence,
     caloriesKcal: Number(a.calories) > 0 ? Number(a.calories) : null,
     streams,
   };
@@ -354,10 +369,15 @@ export async function refreshStravaWorkoutStreams(workoutId: string): Promise<{
     }
   }
 
+  const normalizedRefreshCadence =
+    rawStreams?.cadence && sport === "run"
+      ? normalizeRunCadenceStreamSpm(rawStreams.cadence)
+      : rawStreams?.cadence;
   const mergedStreams: WorkoutStreamsData | null = rawStreams
     ? {
         ...existingStreams,
         ...rawStreams,
+        cadence: normalizedRefreshCadence ?? existingStreams?.cadence,
         power: hasRealPower ? rawStreams.power : existingStreams?.power,
         laps: stravaLaps.length > 0 ? stravaLaps : existingStreams?.laps,
       }

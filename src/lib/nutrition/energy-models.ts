@@ -1,4 +1,12 @@
-import type { WorkoutEnergyData, WorkoutStreamsData } from "@/lib/schemas/workout";
+import type {
+  SportStepsSource,
+  WorkoutEnergyData,
+  WorkoutStreamsData,
+} from "@/lib/schemas/workout";
+import {
+  normalizeRunCadenceSpm,
+  normalizeRunCadenceStreamSpm,
+} from "@/lib/physiology/biomechanics";
 import { minettiGradeMultiplier } from "@/lib/physiology/metrics";
 import { clamp, roundTo } from "@/lib/utils";
 
@@ -295,4 +303,203 @@ export function computeBikeInternalEnergy(
   }
 
   return null;
+}
+
+export interface RunSportStepsParams {
+  durationSec: number;
+  movingDurationSec?: number | null;
+  distanceM?: number | null;
+  avgCadence?: number | null;
+  fitTotalStrides?: number | null;
+  streams?: WorkoutStreamsData | null;
+  runStepsPerKm: number;
+  cachedSteps?: number | null;
+  cachedSource?: SportStepsSource | null;
+  isCompleted?: boolean;
+}
+
+export interface RunSportStepsResult {
+  steps: number;
+  source: SportStepsSource;
+  detail: string;
+}
+
+export function formatSportStepsSourceLabel(source: SportStepsSource | null | undefined): string {
+  switch (source) {
+    case "fit_strides":
+      return "FIT natif";
+    case "cadence_stream":
+      return "stream cadence";
+    case "avg_cadence":
+      return "cadence × durée active";
+    case "distance_fallback":
+      return "estimation distance";
+    case "duration_fallback":
+      return "estimation durée";
+    default:
+      return "estimation";
+  }
+}
+
+function integrateCadenceStreamSteps(
+  streams: WorkoutStreamsData | null | undefined,
+  activeDurationSec: number
+): number | null {
+  if (
+    !streams ||
+    !streams.cadence ||
+    streams.t.length < 2 ||
+    streams.cadence.length !== streams.t.length
+  ) {
+    return null;
+  }
+
+  const cadSpm = normalizeRunCadenceStreamSpm(streams.cadence);
+  const hasSpeed = Boolean(streams.speed && streams.speed.length === streams.t.length);
+
+  let totalSteps = 0;
+  let coveredSec = 0;
+  let dropoutSec = 0;
+  let validSegments = 0;
+
+  for (let i = 1; i < streams.t.length; i++) {
+    const dt = streams.t[i] - streams.t[i - 1];
+    // Ignore timestamp glitches and pauses / recording gaps > 15s
+    if (dt <= 0 || dt > 15) continue;
+
+    const cCur = cadSpm[i];
+    const cPrev = cadSpm[i - 1];
+    const segCad =
+      cCur != null && cPrev != null
+        ? (cCur + cPrev) / 2
+        : cCur != null
+          ? cCur
+          : null;
+
+    if (segCad != null && segCad >= 40) {
+      totalSteps += (segCad * dt) / 60;
+      coveredSec += dt;
+      validSegments++;
+    } else if (hasSpeed) {
+      const spd = streams.speed![i] ?? streams.speed![i - 1];
+      // Moving at running/brisk-walking speed without cadence => cadence sensor dropout
+      if (typeof spd === "number" && spd >= 1.2) {
+        dropoutSec += dt;
+      }
+    }
+  }
+
+  if (validSegments < 5 || totalSteps <= 0) return null;
+  const minRequiredCovered = Math.min(30, activeDurationSec * 0.25);
+  if (coveredSec < minRequiredCovered) return null;
+  if (activeDurationSec > 0 && dropoutSec > activeDurationSec * 0.25) return null;
+
+  return Math.round(totalSteps);
+}
+
+/**
+ * Computes exact running/trail sport steps to deduct from daily watch steps (zero double-counting):
+ * 1) Native FIT session totalStrides * 2 (with anti-anomaly sanity guard).
+ * 2) Time-integrated cadence stream: sum(cadence_spm(t) * dt / 60) (excludes pauses, includes trail uphill walking).
+ * 3) Average cadence (normalized spm) * active moving duration (movingDurationSec ?? durationSec).
+ * 4) Fallback for planned/manual workouts without cadence: distanceKm * runStepsPerKm (or durationMin * 165).
+ */
+export function computeRunSportSteps(params: RunSportStepsParams): RunSportStepsResult {
+  const {
+    durationSec,
+    movingDurationSec,
+    distanceM,
+    avgCadence,
+    fitTotalStrides,
+    streams,
+    runStepsPerKm,
+    cachedSteps,
+    cachedSource,
+    isCompleted = true,
+  } = params;
+
+  const safeDurationSec = Math.max(0, durationSec);
+  const activeDurationSec =
+    movingDurationSec != null &&
+    movingDurationSec > 30 &&
+    (safeDurationSec <= 0 || movingDurationSec <= safeDurationSec + 5)
+      ? movingDurationSec
+      : safeDurationSec;
+  const activeDurationMin = activeDurationSec / 60;
+  const durationMin = safeDurationSec / 60;
+
+  // Reuse high-precision cached steps (FIT native or cadence stream) when streams are not loaded
+  if (
+    isCompleted &&
+    !streams &&
+    cachedSteps != null &&
+    cachedSteps > 0 &&
+    (cachedSource === "fit_strides" || cachedSource === "cadence_stream")
+  ) {
+    return {
+      steps: Math.round(cachedSteps),
+      source: cachedSource,
+      detail: formatSportStepsSourceLabel(cachedSource),
+    };
+  }
+
+  const streamSteps = isCompleted ? integrateCadenceStreamSteps(streams, activeDurationSec) : null;
+  const normalizedAvgCad = isCompleted ? normalizeRunCadenceSpm(avgCadence) : null;
+  const avgCadSteps =
+    normalizedAvgCad != null && activeDurationMin > 0
+      ? Math.round(normalizedAvgCad * activeDurationMin)
+      : null;
+
+  // 1. Native FIT totalStrides * 2 with anti-anomaly guard
+  if (isCompleted && fitTotalStrides != null && Number.isFinite(fitTotalStrides) && fitTotalStrides > 0) {
+    const candidateSteps = Math.round(fitTotalStrides * 2);
+    const impliedSpm = activeDurationMin > 0 ? candidateSteps / activeDurationMin : 0;
+    const withinPhysio = impliedSpm >= 40 && impliedSpm <= 240;
+    const refSteps = streamSteps ?? avgCadSteps;
+    const coherentWithRef =
+      refSteps == null ||
+      (candidateSteps >= refSteps * 0.7 && candidateSteps <= refSteps * 1.3);
+
+    if (withinPhysio && coherentWithRef) {
+      return {
+        steps: candidateSteps,
+        source: "fit_strides",
+        detail: formatSportStepsSourceLabel("fit_strides"),
+      };
+    }
+  }
+
+  // 2. Integrated cadence stream
+  if (streamSteps != null && streamSteps > 0) {
+    return {
+      steps: streamSteps,
+      source: "cadence_stream",
+      detail: formatSportStepsSourceLabel("cadence_stream"),
+    };
+  }
+
+  // 3. Normalized average cadence * active moving duration
+  if (avgCadSteps != null && avgCadSteps > 0 && normalizedAvgCad != null) {
+    return {
+      steps: avgCadSteps,
+      source: "avg_cadence",
+      detail: `${Math.round(normalizedAvgCad)} spm × ${roundTo(activeDurationMin, 0)} min`,
+    };
+  }
+
+  // 4. Fallback for planned/manual workouts without cadence
+  const distanceKm = (distanceM ?? 0) / 1000;
+  if (distanceKm > 0) {
+    return {
+      steps: Math.round(distanceKm * runStepsPerKm),
+      source: "distance_fallback",
+      detail: `estimation ${runStepsPerKm} pas/km`,
+    };
+  }
+
+  return {
+    steps: Math.round(durationMin * 165),
+    source: "duration_fallback",
+    detail: "estimation 165 spm",
+  };
 }
